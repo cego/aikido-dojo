@@ -438,6 +438,135 @@
         "summary": "List hardened image requests"
       }
     },
+    "/autofix/dependency": {
+      "post": {
+        "description": "Remediate selected open findings in a single dependency file. Aikido chooses patch/minor versions and remediation strategy, including Aikido Libraries for breaking upstream fixes. PR settings follow normal workspace and repository configuration. Omitting cve_ids attempts all known open vulnerability findings for that package in this file, across affected installed versions. Invalid requests, unresolvable CVE selections and requests with no resolvable findings are rejected without creating a task. Use the task ID to poll GET /autofix/history/{autofix_task_id} and GET /autofix/history/{autofix_task_id}/issues to retrieve the issue IDs actually targeted. Requires an active, SCM-connected repository and Autofix write access.",
+        "operationId": "createDependencyAutofix",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "code_repo_id": 123,
+                "packages": [
+                  {
+                    "name": "lodash"
+                  }
+                ],
+                "target_path": "app/package-lock.json"
+              },
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "code_repo_id": {
+                    "minimum": 1,
+                    "type": "integer"
+                  },
+                  "packages": {
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "cve_ids": {
+                          "description": "Vulnerability IDs as exposed by cve_id in the issue API, including CVE, AIKIDO and GHSA identifiers. Every supplied ID must match an open finding for this package in this file, and every matching finding must be resolvable. Omitting this field attempts all open findings best-effort; unresolvable findings are not targeted. This is not an upgrade to the latest version.",
+                          "items": {
+                            "minLength": 1,
+                            "type": "string"
+                          },
+                          "maxItems": 100,
+                          "minItems": 1,
+                          "type": "array"
+                        },
+                        "name": {
+                          "description": "Package name as exposed by affected_package in the issue API. Names must be unique within the request.",
+                          "minLength": 1,
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "name"
+                      ],
+                      "type": "object"
+                    },
+                    "maxItems": 50,
+                    "minItems": 1,
+                    "type": "array"
+                  },
+                  "target_path": {
+                    "description": "Repository-relative lockfile or manifest path as exposed by affected_file in the issue API.",
+                    "minLength": 1,
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "code_repo_id",
+                  "target_path",
+                  "packages"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "status": {
+                      "enum": [
+                        "creating"
+                      ],
+                      "type": "string"
+                    },
+                    "task_id": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "task_id",
+                    "status"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Autofix task accepted. Acceptance is not proof of successful execution or PR creation. Inspect the Autofix history to verify execution of the task.",
+            "headers": {
+              "Location": {
+                "description": "Task history URL to poll.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request, unmatched selection, unsupported file, inactive repository, or Autofix disabled."
+          },
+          "403": {
+            "description": "Missing autofix:write scope or SCM write access."
+          },
+          "404": {
+            "description": "Repository not found in your account."
+          },
+          "409": {
+            "description": "A matching dependency Autofix task is already pending. Wait for it to complete before submitting the same fix again."
+          },
+          "422": {
+            "description": "An explicit vulnerability selection could not be fully resolved, or no findings in the request could be resolved to a supported library or upstream fix."
+          }
+        },
+        "security": [
+          {
+            "oauth": [
+              "autofix:write"
+            ]
+          }
+        ],
+        "summary": "Create a dependency Autofix pull request"
+      }
+    },
     "/autofix/history": {
       "get": {
         "description": "Returns a paginated list of autofix tasks in your account. Use the header X-Has-Next-Page for pagination.",
@@ -581,15 +710,16 @@
                         "format": "Object",
                         "properties": {
                           "type": {
-                            "description": "Whether the autofix was triggered automatically by Aikido or by a user.",
+                            "description": "Whether the autofix was triggered automatically by Aikido, by a user, or through the customer API.",
                             "enum": [
                               "automatic",
+                              "api",
                               "user"
                             ],
                             "type": "string"
                           },
                           "user_id": {
-                            "description": "The Aikido user ID of the user who triggered the autofix. -1 for automatic triggers or unknown users.",
+                            "description": "The Aikido user ID of the user who triggered the autofix. -1 for API requests, automatic triggers or unknown users.",
                             "type": "integer"
                           }
                         },
@@ -652,6 +782,204 @@
           }
         ],
         "summary": "List autofix history"
+      }
+    },
+    "/autofix/history/{autofix_task_id}": {
+      "get": {
+        "description": "Returns one task using the same schema as the autofix history list. Poll its status to monitor execution and retrieve the resulting pull request.",
+        "operationId": "getAutofixHistoryTask",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "autofix_task_id",
+            "required": true,
+            "schema": {
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "example": {
+                    "autofix_target": {
+                      "code_repo_id": 1,
+                      "location": "package-lock.json",
+                      "title": "lodash → 4.17.21"
+                    },
+                    "finished_at": 1783119840,
+                    "id": 12345,
+                    "pull_request": {
+                      "close_reason": "unknown",
+                      "url": "https://github.com/org/repo/pull/123"
+                    },
+                    "status": "pr_open",
+                    "triggered_at": 1783119723,
+                    "triggered_by": {
+                      "type": "user",
+                      "user_id": 42
+                    },
+                    "type": "dependency"
+                  },
+                  "format": "Object",
+                  "properties": {
+                    "autofix_target": {
+                      "format": "Object",
+                      "properties": {
+                        "code_repo_id": {
+                          "description": "The code repository ID in Aikido.",
+                          "type": [
+                            "integer",
+                            "string"
+                          ]
+                        },
+                        "location": {
+                          "description": "The file path or lockfile location targeted by the autofix.",
+                          "type": "string"
+                        },
+                        "title": {
+                          "description": "A human readable title describing the autofix target.",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code_repo_id",
+                        "location",
+                        "title"
+                      ],
+                      "title": "Autofix target"
+                    },
+                    "finished_at": {
+                      "description": "Unix timestamp when the autofix task finished. Null while the task is still running.",
+                      "type": [
+                        "integer",
+                        "null"
+                      ]
+                    },
+                    "id": {
+                      "description": "The autofix task ID.",
+                      "type": "integer"
+                    },
+                    "pull_request": {
+                      "description": "The pull request created by the autofix. Can be null if no pull request was created.",
+                      "oneOf": [
+                        {
+                          "format": "Object",
+                          "properties": {
+                            "close_reason": {
+                              "description": "Why Aikido closed this pull request. `superseded_by_user_request` and `superseded_by_cron` mean it was replaced by a newer autofix pull request, `issue_resolved` means the linked issues were already resolved elsewhere, and `unknown` means the pull request is still open or was closed outside of Aikido.",
+                              "enum": [
+                                "unknown",
+                                "superseded_by_user_request",
+                                "superseded_by_cron",
+                                "issue_resolved"
+                              ],
+                              "type": "string"
+                            },
+                            "url": {
+                              "description": "The URL of the pull request created by the autofix.",
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "url",
+                            "close_reason"
+                          ],
+                          "title": "Pull request"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "status": {
+                      "description": "The current status of the autofix task.",
+                      "enum": [
+                        "creating",
+                        "preview_available",
+                        "preview_failed",
+                        "autofix_failed",
+                        "pr_open",
+                        "pr_merged",
+                        "pr_closed",
+                        "pr_created",
+                        "no_fix"
+                      ],
+                      "type": "string"
+                    },
+                    "triggered_at": {
+                      "description": "Unix timestamp when the autofix task was triggered.",
+                      "type": "integer"
+                    },
+                    "triggered_by": {
+                      "format": "Object",
+                      "properties": {
+                        "type": {
+                          "description": "Whether the autofix was triggered automatically by Aikido, by a user, or through the customer API.",
+                          "enum": [
+                            "automatic",
+                            "api",
+                            "user"
+                          ],
+                          "type": "string"
+                        },
+                        "user_id": {
+                          "description": "The Aikido user ID of the user who triggered the autofix. -1 for API requests, automatic triggers or unknown users.",
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "type",
+                        "user_id"
+                      ],
+                      "title": "Triggered by"
+                    },
+                    "type": {
+                      "description": "The type of autofix task.",
+                      "enum": [
+                        "dependency",
+                        "container",
+                        "pentest",
+                        "code_audit",
+                        "iac",
+                        "sast",
+                        "zen",
+                        "lockfile"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "type",
+                    "status",
+                    "triggered_by",
+                    "autofix_target",
+                    "triggered_at",
+                    "finished_at",
+                    "pull_request"
+                  ],
+                  "title": "Autofix history item"
+                }
+              }
+            },
+            "description": "Autofix task"
+          },
+          "404": {
+            "description": "Autofix task not found in your account."
+          }
+        },
+        "security": [
+          {
+            "oauth": [
+              "autofix:read"
+            ]
+          }
+        ],
+        "summary": "Get an autofix task"
       }
     },
     "/autofix/history/{autofix_task_id}/issues": {
@@ -10118,6 +10446,9 @@
                       "container_repo_name": "aikido/test-service",
                       "cve_id": "AIKIDO-2020-123",
                       "cve_id_alias": "CVE-2020-7598",
+                      "cwe_classes": [
+                        "CWE-1321"
+                      ],
                       "domain_id": 4,
                       "domain_name": "https://aikido.dev",
                       "first_detected_at": 1700489005,
@@ -10234,6 +10565,13 @@
                       "cve_id_alias": {
                         "description": "An alternative CVE ID when the issue is related to a AIKIDO CVE. This value will be 'null' if the issue is not related to a AIKIDO CVE.",
                         "type": "string"
+                      },
+                      "cwe_classes": {
+                        "description": "A list of CWE classes that apply to this issue",
+                        "items": {
+                          "type": "string"
+                        },
+                        "type": "array"
                       },
                       "domain_id": {
                         "description": "The id of the domain where this issue was found",
@@ -12054,6 +12392,9 @@
                     "container_repo_name": "aikido/test-service",
                     "cve_id": "AIKIDO-2020-123",
                     "cve_id_alias": "CVE-2020-7598",
+                    "cwe_classes": [
+                      "CWE-1321"
+                    ],
                     "domain_id": 4,
                     "domain_name": "https://aikido.dev",
                     "first_detected_at": 1700489005,
@@ -12176,6 +12517,13 @@
                     "cve_id_alias": {
                       "description": "An alternative CVE ID when the issue is related to a AIKIDO CVE. This value will be 'null' if the issue is not related to a AIKIDO CVE.",
                       "type": "string"
+                    },
+                    "cwe_classes": {
+                      "description": "A list of CWE classes that apply to this issue",
+                      "items": {
+                        "type": "string"
+                      },
+                      "type": "array"
                     },
                     "domain_id": {
                       "description": "The id of the domain where this issue was found",
@@ -14085,6 +14433,43 @@
                     "description": "Optional notes for the assessment, such as test accounts or behavior the code and documentation do not cover. Shown as additional notes in the draft.",
                     "maxLength": 2000,
                     "type": "string"
+                  },
+                  "credentials": {
+                    "description": "Optional test users the agents can log in with (max 10).",
+                    "items": {
+                      "properties": {
+                        "instructions": {
+                          "description": "Plain-language login instructions, including the login URL, username and password.",
+                          "maxLength": 2000,
+                          "type": "string"
+                        },
+                        "name": {
+                          "description": "Name of the test user, e.g. \"Admin\".",
+                          "type": "string"
+                        },
+                        "otp_url": {
+                          "description": "Optional TOTP secret for 2FA, as an otpauth:// URL or a base32 secret.",
+                          "type": "string"
+                        },
+                        "type": {
+                          "description": "How the test user logs in. usernamePassword and mfa log in through the browser, mfa requires otp_url. apiKey is used directly in requests (describe the header and key in instructions). Defaults to mfa when otp_url is set, otherwise usernamePassword.",
+                          "enum": [
+                            "usernamePassword",
+                            "mfa",
+                            "apiKey",
+                            "other"
+                          ],
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "name",
+                        "instructions"
+                      ],
+                      "type": "object"
+                    },
+                    "maxItems": 10,
+                    "type": "array"
                   },
                   "custom_headers": {
                     "description": "A map of custom headers to include in the assessment. Must be of format {header_name: header_value, ...}",
