@@ -201,6 +201,239 @@
         "summary": "Update Code Scanning Access Token"
       }
     },
+    "/ai-scans/estimate": {
+      "post": {
+        "description": "Gets a free, non-billable cost estimate for an AI code analysis (agentic review) on one or more repositories, before deciding whether to trigger the real analysis.\n\nCalling this endpoint again with the same 'repository_ids' (and 'excluded_paths_by_repo'/'included_paths_by_repo') returns the status of the same estimation rather than starting a new one - estimations for an identical repository/path set are cached for 7 days. Call this endpoint repeatedly with the same body to poll until 'progress' reaches 100 and 'credits' is no longer null; once 'credits' is populated the estimation is complete and repeat calls simply return that same cached result.",
+        "operationId": "startAgenticReviewEstimation",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "description": "",
+                "example": {
+                  "repository_ids": [
+                    123,
+                    456
+                  ]
+                },
+                "format": "object",
+                "properties": {
+                  "excluded_paths_by_repo": {
+                    "description": "Map of repository ID to an array of glob paths to exclude, e.g. { \"123\": [\"vendor/**\"] }",
+                    "type": "object"
+                  },
+                  "included_paths_by_repo": {
+                    "description": "Map of repository ID to an array of glob paths to restrict to, e.g. { \"123\": [\"src/**\"] }",
+                    "type": "object"
+                  },
+                  "repository_ids": {
+                    "description": "An array of existing code repository IDs to estimate. Cannot be empty, duplicates are ignored, maximum 50.",
+                    "items": {
+                      "type": "integer"
+                    },
+                    "maxItems": 50,
+                    "minItems": 1,
+                    "type": "array"
+                  }
+                },
+                "required": [
+                  "repository_ids"
+                ],
+                "title": "start agentic review estimation request body"
+              }
+            }
+          },
+          "description": "The repositories to estimate",
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "example": {
+                    "created_at": "2026-09-01T12:00:00.000Z",
+                    "credits": null,
+                    "pentest_estimation_uuid": "550e8400-e29b-41d4-a716-446655440000",
+                    "progress": 40
+                  },
+                  "format": "object",
+                  "properties": {
+                    "created_at": {
+                      "description": "When the estimation was originally created. Unchanged across repeat calls for the same repositories, since those return the same cached estimation rather than creating a new one.",
+                      "type": "string"
+                    },
+                    "credits": {
+                      "description": "The estimated number of credits the real analysis would cost. Null until the estimation completes.",
+                      "nullable": true,
+                      "type": "number"
+                    },
+                    "pentest_estimation_uuid": {
+                      "description": "The unique identifier of the estimation.",
+                      "type": "string"
+                    },
+                    "progress": {
+                      "description": "Estimation progress, from 0 to 100.",
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "pentest_estimation_uuid",
+                    "progress",
+                    "created_at"
+                  ]
+                }
+              }
+            },
+            "description": "The current status of the estimation. credits is null while progress is below 100."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "format": "object",
+                  "properties": {
+                    "reason_phrase": {
+                      "description": "A human friendly reason why the request failed",
+                      "title": "reason_phrase",
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            },
+            "description": "One or more of the provided fields are invalid, or one of the repositories is a selfscan repository (not supported by this endpoint)."
+          }
+        },
+        "security": [
+          {
+            "oauth": [
+              "pentests:write"
+            ]
+          }
+        ],
+        "summary": "Start an AI scan estimation"
+      }
+    },
+    "/ai-scans/start": {
+      "post": {
+        "description": "Triggers an AI code analysis (agentic review) for one or more code repositories.\n\nRequires a completed cost estimation for this exact set of repositories (see POST /ai-scans/estimate) - call that endpoint first and wait for 'progress' to reach 100. If no such estimation is found, this request is rejected with a 400; call the estimation endpoint for these repositories and wait for it to complete, then retry. The wallet is charged immediately, based on that estimation's real codebase size.",
+        "operationId": "startAgenticReview",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "description": "",
+                "example": {
+                  "audit_type": "sast",
+                  "credits": 120,
+                  "excluded_paths_by_repo": {
+                    "123": [
+                      "vendor/**"
+                    ]
+                  },
+                  "repository_ids": [
+                    123,
+                    456
+                  ]
+                },
+                "format": "object",
+                "properties": {
+                  "additional_context": {
+                    "description": "Additional instructions/context to guide the analysis",
+                    "type": "string"
+                  },
+                  "audit_type": {
+                    "default": "sast",
+                    "description": "The type of AI code analysis to perform",
+                    "enum": [
+                      "sast",
+                      "dspm"
+                    ],
+                    "type": "string"
+                  },
+                  "credits": {
+                    "description": "The most credits to spend on this analysis, e.g. the 'credits' returned by the estimation. Its thoroughness is scaled to fit this budget, from half to one and a half times the default. Rejected with a 400 if the least thorough analysis costs more or the most thorough one costs less.",
+                    "type": "integer"
+                  },
+                  "excluded_paths_by_repo": {
+                    "description": "Map of repository ID to an array of glob paths to exclude from the analysis, e.g. { \"123\": [\"vendor/**\"] }",
+                    "type": "object"
+                  },
+                  "included_paths_by_repo": {
+                    "description": "Map of repository ID to an array of glob paths to restrict the analysis to, e.g. { \"123\": [\"src/**\"] }",
+                    "type": "object"
+                  },
+                  "repository_ids": {
+                    "description": "An array of existing code repository IDs to analyze. Cannot be empty, duplicates are ignored, maximum 50.",
+                    "items": {
+                      "type": "integer"
+                    },
+                    "maxItems": 50,
+                    "minItems": 1,
+                    "type": "array"
+                  }
+                },
+                "required": [
+                  "repository_ids",
+                  "credits"
+                ],
+                "title": "start agentic review request body"
+              }
+            }
+          },
+          "description": "The parameters for the AI code analysis",
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "example": {
+                    "pentest_uuid": "550e8400-e29b-41d4-a716-446655440000"
+                  },
+                  "format": "object",
+                  "properties": {
+                    "pentest_uuid": {
+                      "description": "The unique identifier of the started AI code analysis",
+                      "title": "pentest uuid",
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            },
+            "description": "The AI code analysis has been successfully triggered and will run asynchronously. The workspace's wallet has already been charged, based on the matching estimation's real codebase size."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "format": "object",
+                  "properties": {
+                    "reason_phrase": {
+                      "description": "A human friendly reason why the request failed",
+                      "title": "reason_phrase",
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            },
+            "description": "One or more of the provided fields are invalid, one of the repositories is a selfscan repository (not supported by this endpoint), the same repositories were already analyzed in the last 15 minutes, no completed estimation was found for these repositories, or the workspace has insufficient credits for the estimated cost."
+          }
+        },
+        "security": [
+          {
+            "oauth": [
+              "pentests:write"
+            ]
+          }
+        ],
+        "summary": "Start AI scan"
+      }
+    },
     "/autofix/aikido-images": {
       "get": {
         "description": "Returns a paginated list of Aikido images in your account. Use the header X-Has-Next-Page for pagination.",
@@ -438,6 +671,135 @@
         "summary": "List hardened image requests"
       }
     },
+    "/autofix/dependency": {
+      "post": {
+        "description": "Remediate selected open findings in a single dependency file. Aikido chooses patch/minor versions and remediation strategy, including Aikido Libraries for breaking upstream fixes. PR settings follow normal workspace and repository configuration. Omitting cve_ids attempts all known open vulnerability findings for that package in this file, across affected installed versions. Invalid requests, unresolvable CVE selections and requests with no resolvable findings are rejected without creating a task. Use the task ID to poll GET /autofix/history/{autofix_task_id} and GET /autofix/history/{autofix_task_id}/issues to retrieve the issue IDs actually targeted. Requires an active, SCM-connected repository and Autofix write access.",
+        "operationId": "createDependencyAutofix",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "code_repo_id": 123,
+                "packages": [
+                  {
+                    "name": "lodash"
+                  }
+                ],
+                "target_path": "app/package-lock.json"
+              },
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "code_repo_id": {
+                    "minimum": 1,
+                    "type": "integer"
+                  },
+                  "packages": {
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "cve_ids": {
+                          "description": "Vulnerability IDs as exposed by cve_id in the issue API, including CVE, AIKIDO and GHSA identifiers. Every supplied ID must match an open finding for this package in this file, and every matching finding must be resolvable. Omitting this field attempts all open findings best-effort; unresolvable findings are not targeted. This is not an upgrade to the latest version.",
+                          "items": {
+                            "minLength": 1,
+                            "type": "string"
+                          },
+                          "maxItems": 100,
+                          "minItems": 1,
+                          "type": "array"
+                        },
+                        "name": {
+                          "description": "Package name as exposed by affected_package in the issue API. Names must be unique within the request.",
+                          "minLength": 1,
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "name"
+                      ],
+                      "type": "object"
+                    },
+                    "maxItems": 50,
+                    "minItems": 1,
+                    "type": "array"
+                  },
+                  "target_path": {
+                    "description": "Repository-relative lockfile or manifest path as exposed by affected_file in the issue API.",
+                    "minLength": 1,
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "code_repo_id",
+                  "target_path",
+                  "packages"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "status": {
+                      "enum": [
+                        "creating"
+                      ],
+                      "type": "string"
+                    },
+                    "task_id": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "task_id",
+                    "status"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Autofix task accepted. Acceptance is not proof of successful execution or PR creation. Inspect the Autofix history to verify execution of the task.",
+            "headers": {
+              "Location": {
+                "description": "Task history URL to poll.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request, unmatched selection, unsupported file, inactive repository, or Autofix disabled."
+          },
+          "403": {
+            "description": "Missing autofix:write scope or SCM write access."
+          },
+          "404": {
+            "description": "Repository not found in your account."
+          },
+          "409": {
+            "description": "A matching dependency Autofix task is already pending. Wait for it to complete before submitting the same fix again."
+          },
+          "422": {
+            "description": "An explicit vulnerability selection could not be fully resolved, or no findings in the request could be resolved to a supported library or upstream fix."
+          }
+        },
+        "security": [
+          {
+            "oauth": [
+              "autofix:write"
+            ]
+          }
+        ],
+        "summary": "Create a dependency Autofix pull request"
+      }
+    },
     "/autofix/history": {
       "get": {
         "description": "Returns a paginated list of autofix tasks in your account. Use the header X-Has-Next-Page for pagination.",
@@ -581,15 +943,16 @@
                         "format": "Object",
                         "properties": {
                           "type": {
-                            "description": "Whether the autofix was triggered automatically by Aikido or by a user.",
+                            "description": "Whether the autofix was triggered automatically by Aikido, by a user, or through the customer API.",
                             "enum": [
                               "automatic",
+                              "api",
                               "user"
                             ],
                             "type": "string"
                           },
                           "user_id": {
-                            "description": "The Aikido user ID of the user who triggered the autofix. -1 for automatic triggers or unknown users.",
+                            "description": "The Aikido user ID of the user who triggered the autofix. -1 for API requests, automatic triggers or unknown users.",
                             "type": "integer"
                           }
                         },
@@ -652,6 +1015,204 @@
           }
         ],
         "summary": "List autofix history"
+      }
+    },
+    "/autofix/history/{autofix_task_id}": {
+      "get": {
+        "description": "Returns one task using the same schema as the autofix history list. Poll its status to monitor execution and retrieve the resulting pull request.",
+        "operationId": "getAutofixHistoryTask",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "autofix_task_id",
+            "required": true,
+            "schema": {
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "example": {
+                    "autofix_target": {
+                      "code_repo_id": 1,
+                      "location": "package-lock.json",
+                      "title": "lodash → 4.17.21"
+                    },
+                    "finished_at": 1783119840,
+                    "id": 12345,
+                    "pull_request": {
+                      "close_reason": "unknown",
+                      "url": "https://github.com/org/repo/pull/123"
+                    },
+                    "status": "pr_open",
+                    "triggered_at": 1783119723,
+                    "triggered_by": {
+                      "type": "user",
+                      "user_id": 42
+                    },
+                    "type": "dependency"
+                  },
+                  "format": "Object",
+                  "properties": {
+                    "autofix_target": {
+                      "format": "Object",
+                      "properties": {
+                        "code_repo_id": {
+                          "description": "The code repository ID in Aikido.",
+                          "type": [
+                            "integer",
+                            "string"
+                          ]
+                        },
+                        "location": {
+                          "description": "The file path or lockfile location targeted by the autofix.",
+                          "type": "string"
+                        },
+                        "title": {
+                          "description": "A human readable title describing the autofix target.",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code_repo_id",
+                        "location",
+                        "title"
+                      ],
+                      "title": "Autofix target"
+                    },
+                    "finished_at": {
+                      "description": "Unix timestamp when the autofix task finished. Null while the task is still running.",
+                      "type": [
+                        "integer",
+                        "null"
+                      ]
+                    },
+                    "id": {
+                      "description": "The autofix task ID.",
+                      "type": "integer"
+                    },
+                    "pull_request": {
+                      "description": "The pull request created by the autofix. Can be null if no pull request was created.",
+                      "oneOf": [
+                        {
+                          "format": "Object",
+                          "properties": {
+                            "close_reason": {
+                              "description": "Why Aikido closed this pull request. `superseded_by_user_request` and `superseded_by_cron` mean it was replaced by a newer autofix pull request, `issue_resolved` means the linked issues were already resolved elsewhere, and `unknown` means the pull request is still open or was closed outside of Aikido.",
+                              "enum": [
+                                "unknown",
+                                "superseded_by_user_request",
+                                "superseded_by_cron",
+                                "issue_resolved"
+                              ],
+                              "type": "string"
+                            },
+                            "url": {
+                              "description": "The URL of the pull request created by the autofix.",
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "url",
+                            "close_reason"
+                          ],
+                          "title": "Pull request"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "status": {
+                      "description": "The current status of the autofix task.",
+                      "enum": [
+                        "creating",
+                        "preview_available",
+                        "preview_failed",
+                        "autofix_failed",
+                        "pr_open",
+                        "pr_merged",
+                        "pr_closed",
+                        "pr_created",
+                        "no_fix"
+                      ],
+                      "type": "string"
+                    },
+                    "triggered_at": {
+                      "description": "Unix timestamp when the autofix task was triggered.",
+                      "type": "integer"
+                    },
+                    "triggered_by": {
+                      "format": "Object",
+                      "properties": {
+                        "type": {
+                          "description": "Whether the autofix was triggered automatically by Aikido, by a user, or through the customer API.",
+                          "enum": [
+                            "automatic",
+                            "api",
+                            "user"
+                          ],
+                          "type": "string"
+                        },
+                        "user_id": {
+                          "description": "The Aikido user ID of the user who triggered the autofix. -1 for API requests, automatic triggers or unknown users.",
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "type",
+                        "user_id"
+                      ],
+                      "title": "Triggered by"
+                    },
+                    "type": {
+                      "description": "The type of autofix task.",
+                      "enum": [
+                        "dependency",
+                        "container",
+                        "pentest",
+                        "code_audit",
+                        "iac",
+                        "sast",
+                        "zen",
+                        "lockfile"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "type",
+                    "status",
+                    "triggered_by",
+                    "autofix_target",
+                    "triggered_at",
+                    "finished_at",
+                    "pull_request"
+                  ],
+                  "title": "Autofix history item"
+                }
+              }
+            },
+            "description": "Autofix task"
+          },
+          "404": {
+            "description": "Autofix task not found in your account."
+          }
+        },
+        "security": [
+          {
+            "oauth": [
+              "autofix:read"
+            ]
+          }
+        ],
+        "summary": "Get an autofix task"
       }
     },
     "/autofix/history/{autofix_task_id}/issues": {
@@ -944,7 +1505,7 @@
     },
     "/bug_bounty/program/{program_id}/report": {
       "post": {
-        "description": "Validates a new bug bounty report for a given program.",
+        "description": "Validates a new bug bounty report for a given program. Each validation costs 5 credits.",
         "operationId": "addBugBountyReport",
         "parameters": [
           {
@@ -2272,6 +2833,89 @@
           }
         ],
         "summary": "Remove cloud"
+      }
+    },
+    "/clouds/{cloud_id}/scan": {
+      "post": {
+        "description": "Triggers an on-demand rescan of a connected cloud. A cloud can only be rescanned once every 2 minutes.",
+        "operationId": "scanCloud",
+        "parameters": [
+          {
+            "description": "The ID of the cloud to scan",
+            "in": "path",
+            "name": "cloud_id",
+            "required": true,
+            "schema": {
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "example": {
+                    "success": true
+                  },
+                  "format": "object",
+                  "properties": {
+                    "success": {
+                      "description": "The boolean true indicating success",
+                      "title": "success",
+                      "type": "boolean"
+                    }
+                  }
+                }
+              }
+            },
+            "description": "The scan has been started"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "format": "object",
+                  "properties": {
+                    "reason_phrase": {
+                      "description": "A human friendly reason why the request failed",
+                      "title": "reason_phrase",
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            },
+            "description": "A scan was already started in the last 2 minutes"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "format": "object",
+                  "properties": {
+                    "reason_phrase": {
+                      "description": "A human friendly reason why the request failed",
+                      "title": "reason_phrase",
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            },
+            "description": "Cloud not found"
+          }
+        },
+        "security": [
+          {
+            "oauth": [
+              "clouds:write"
+            ]
+          }
+        ],
+        "summary": "Scan cloud"
       }
     },
     "/code-coverage/repositories": {
@@ -7063,6 +7707,7 @@
                       "mac_address": "3C:22:FB:8A:41:7E",
                       "name": "Yuri's MacBook Pro",
                       "os": "macos",
+                      "parent_device_id": null,
                       "permission_group_id": 1,
                       "permission_group_name": "Default",
                       "serial_number": "C02XL0GHJGH5",
@@ -7076,12 +7721,27 @@
                       "mac_address": null,
                       "name": "Sugman's MacBook Pro",
                       "os": "macos",
+                      "parent_device_id": null,
                       "permission_group_id": 2,
                       "permission_group_name": "Sales",
                       "serial_number": null,
                       "status": "offline",
                       "user": "Sugman Utz",
                       "version": "1.0.3"
+                    },
+                    {
+                      "id": 3,
+                      "last_heartbeat_at": 1716854400,
+                      "mac_address": null,
+                      "name": "api-dev-container",
+                      "os": "linux",
+                      "parent_device_id": 1,
+                      "permission_group_id": 1,
+                      "permission_group_name": "Default",
+                      "serial_number": null,
+                      "status": "protected",
+                      "user": "Yuri Dart",
+                      "version": "1.0.0"
                     }
                   ],
                   "items": {
@@ -7106,6 +7766,11 @@
                       "os": {
                         "description": "The operating system of the device",
                         "type": "string"
+                      },
+                      "parent_device_id": {
+                        "description": "The ID of the host device for Docker containers and WSL distros, or null if the device is a host itself. The host can be missing from this list when it is archived or uninstalled",
+                        "nullable": true,
+                        "type": "integer"
                       },
                       "permission_group_id": {
                         "description": "The ID of the permission group related to the device",
@@ -7251,6 +7916,189 @@
           }
         ],
         "summary": "Remove an endpoint exception"
+      }
+    },
+    "/endpoint-protection/firewall-hosts": {
+      "get": {
+        "description": "Returns the custom host rules of the Device Protection firewall. A permission group ID of -1 means the rule applies to every permission group.",
+        "operationId": "listEndpointProtectionFirewallHosts",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "example": [
+                    {
+                      "host": "example.com",
+                      "id": 1,
+                      "mode": "block",
+                      "permission_group_id": -1,
+                      "reason": "Not allowed by policy"
+                    }
+                  ],
+                  "items": {
+                    "properties": {
+                      "host": {
+                        "description": "The host the rule applies to",
+                        "type": "string"
+                      },
+                      "id": {
+                        "description": "The ID of the rule",
+                        "type": "integer"
+                      },
+                      "mode": {
+                        "description": "What happens to traffic to the domain",
+                        "enum": [
+                          "block",
+                          "monitor",
+                          "allow"
+                        ],
+                        "type": "string"
+                      },
+                      "permission_group_id": {
+                        "description": "The ID of the permission group the rule applies to, -1 for all groups",
+                        "type": "integer"
+                      },
+                      "reason": {
+                        "description": "The reason given for the rule, empty if none",
+                        "type": "string"
+                      }
+                    },
+                    "type": "object"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "A list of all custom firewall host rules"
+          }
+        },
+        "security": [
+          {
+            "oauth": [
+              "endpoint_protection:read"
+            ]
+          }
+        ],
+        "summary": "List custom firewall hosts"
+      },
+      "post": {
+        "description": "Adds a custom host rule to the endpoint protection firewall",
+        "operationId": "addEndpointProtectionFirewallHost",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "host": {
+                    "description": "The host to add, for example example.com",
+                    "type": "string"
+                  },
+                  "mode": {
+                    "description": "What happens to traffic to the domain",
+                    "enum": [
+                      "block",
+                      "monitor",
+                      "allow"
+                    ],
+                    "type": "string"
+                  },
+                  "permission_group_id": {
+                    "description": "The ID of the permission group the rule applies to, or -1 to apply it to every permission group",
+                    "type": "integer"
+                  },
+                  "reason": {
+                    "description": "Optional explanation shown to users, up to 500 characters",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "host",
+                  "mode",
+                  "permission_group_id"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "description": "The parameters needed to add a firewall host",
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "example": {
+                    "success": 1
+                  },
+                  "properties": {
+                    "success": {
+                      "description": "1 when the host was added",
+                      "type": "integer"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The firewall host was added"
+          }
+        },
+        "security": [
+          {
+            "oauth": [
+              "endpoint_protection:write"
+            ]
+          }
+        ],
+        "summary": "Add a host to firewall"
+      }
+    },
+    "/endpoint-protection/firewall-hosts/{firewall_host_id}": {
+      "delete": {
+        "description": "Removes a custom host rule from the endpoint protection firewall",
+        "operationId": "removeEndpointProtectionFirewallHost",
+        "parameters": [
+          {
+            "description": "The ID of the firewall host rule to remove",
+            "in": "path",
+            "name": "firewall_host_id",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "example": {
+                    "success": 1
+                  },
+                  "properties": {
+                    "success": {
+                      "description": "The integer 1 indicating success",
+                      "type": "integer"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The firewall host was removed"
+          }
+        },
+        "security": [
+          {
+            "oauth": [
+              "endpoint_protection:write"
+            ]
+          }
+        ],
+        "summary": "Remove a host from firewall"
       }
     },
     "/endpoint-protection/installed-packages": {
@@ -7458,8 +8306,15 @@
                 "maven",
                 "nuget",
                 "chrome",
+                "edge",
+                "firefox",
                 "golang",
-                "skills_sh"
+                "skills_sh",
+                "ruby",
+                "cargo",
+                "packagist",
+                "jetbrains",
+                "homebrew"
               ],
               "type": "string"
             }
@@ -7472,9 +8327,12 @@
                 "schema": {
                   "example": [
                     {
-                      "bypass_default_minimum_allowed_age": false,
+                      "bypass_default_minimum_allowed_age": true,
                       "ecosystem": "npm",
                       "id": 1,
+                      "minimum_allowed_age_mode": "custom",
+                      "minimum_allowed_age_unit": "hours",
+                      "minimum_allowed_age_value": 24,
                       "package_name": "lodash",
                       "permission_group_id": 1,
                       "permission_group_name": "Default",
@@ -7501,6 +8359,29 @@
                       },
                       "id": {
                         "description": "The ID of the exception",
+                        "type": "integer"
+                      },
+                      "minimum_allowed_age_mode": {
+                        "description": "How the minimum allowed age applies to the exception. 'follow_normal_rule' uses the default minimum allowed age, 'disable' removes it, 'custom' uses the value and unit below. Only applicable for allowed exceptions.",
+                        "enum": [
+                          "follow_normal_rule",
+                          "disable",
+                          "custom"
+                        ],
+                        "type": "string"
+                      },
+                      "minimum_allowed_age_unit": {
+                        "description": "The unit of the custom minimum allowed age. Only set when minimum_allowed_age_mode is 'custom'.",
+                        "enum": [
+                          "hours",
+                          "days"
+                        ],
+                        "nullable": true,
+                        "type": "string"
+                      },
+                      "minimum_allowed_age_value": {
+                        "description": "The custom minimum allowed age. Only set when minimum_allowed_age_mode is 'custom'.",
+                        "nullable": true,
                         "type": "integer"
                       },
                       "package_name": {
@@ -7560,8 +8441,15 @@
                 "maven",
                 "nuget",
                 "chrome",
+                "edge",
+                "firefox",
                 "golang",
-                "skills_sh"
+                "skills_sh",
+                "ruby",
+                "cargo",
+                "packagist",
+                "jetbrains",
+                "homebrew"
               ],
               "type": "string"
             }
@@ -7575,6 +8463,18 @@
                   "bypass_default_minimum_allowed_age": {
                     "description": "Whether the exception bypasses the default minimum allowed age on installation. This is only applicable for allowed exceptions.",
                     "type": "boolean"
+                  },
+                  "minimum_allowed_age_unit": {
+                    "description": "The unit of minimum_allowed_age_value.",
+                    "enum": [
+                      "hours",
+                      "days"
+                    ],
+                    "type": "string"
+                  },
+                  "minimum_allowed_age_value": {
+                    "description": "Custom minimum allowed age for this exception, replacing the default one. Requires minimum_allowed_age_unit, cannot be higher than the default setting and cannot be combined with bypass_default_minimum_allowed_age. This is only applicable for allowed exceptions.",
+                    "type": "integer"
                   },
                   "package_name": {
                     "description": "The name of the package",
@@ -10118,6 +11018,9 @@
                       "container_repo_name": "aikido/test-service",
                       "cve_id": "AIKIDO-2020-123",
                       "cve_id_alias": "CVE-2020-7598",
+                      "cwe_classes": [
+                        "CWE-1321"
+                      ],
                       "domain_id": 4,
                       "domain_name": "https://aikido.dev",
                       "first_detected_at": 1700489005,
@@ -10234,6 +11137,13 @@
                       "cve_id_alias": {
                         "description": "An alternative CVE ID when the issue is related to a AIKIDO CVE. This value will be 'null' if the issue is not related to a AIKIDO CVE.",
                         "type": "string"
+                      },
+                      "cwe_classes": {
+                        "description": "A list of CWE classes that apply to this issue",
+                        "items": {
+                          "type": "string"
+                        },
+                        "type": "array"
                       },
                       "domain_id": {
                         "description": "The id of the domain where this issue was found",
@@ -12054,6 +12964,9 @@
                     "container_repo_name": "aikido/test-service",
                     "cve_id": "AIKIDO-2020-123",
                     "cve_id_alias": "CVE-2020-7598",
+                    "cwe_classes": [
+                      "CWE-1321"
+                    ],
                     "domain_id": 4,
                     "domain_name": "https://aikido.dev",
                     "first_detected_at": 1700489005,
@@ -12176,6 +13089,13 @@
                     "cve_id_alias": {
                       "description": "An alternative CVE ID when the issue is related to a AIKIDO CVE. This value will be 'null' if the issue is not related to a AIKIDO CVE.",
                       "type": "string"
+                    },
+                    "cwe_classes": {
+                      "description": "A list of CWE classes that apply to this issue",
+                      "items": {
+                        "type": "string"
+                      },
+                      "type": "array"
                     },
                     "domain_id": {
                       "description": "The id of the domain where this issue was found",
@@ -13343,11 +14263,11 @@
                   "items": {
                     "properties": {
                       "code_repo_id": {
-                        "description": "The code repository ID",
+                        "description": "The code repository ID. Is -1 when the package comes from a container image rather than a code repository (in that case container_repo_id is set)",
                         "type": "integer"
                       },
                       "container_repo_id": {
-                        "description": "The container repository ID",
+                        "description": "The container repository ID. Is -1 when the package comes from a code repository rather than a container image (in that case code_repo_id is set)",
                         "type": "integer"
                       },
                       "language": {
@@ -14074,9 +14994,9 @@
                   ],
                   "project_name": "My Security Project",
                   "repository_ids": [
-                    1,
-                    2,
-                    3
+                    184523,
+                    184907,
+                    185312
                   ]
                 },
                 "format": "object",
@@ -14085,6 +15005,43 @@
                     "description": "Optional notes for the assessment, such as test accounts or behavior the code and documentation do not cover. Shown as additional notes in the draft.",
                     "maxLength": 2000,
                     "type": "string"
+                  },
+                  "credentials": {
+                    "description": "Optional test users the agents can log in with (max 10).",
+                    "items": {
+                      "properties": {
+                        "instructions": {
+                          "description": "Plain-language login instructions, including the login URL, username and password.",
+                          "maxLength": 2000,
+                          "type": "string"
+                        },
+                        "name": {
+                          "description": "Name of the test user, e.g. \"Admin\".",
+                          "type": "string"
+                        },
+                        "otp_url": {
+                          "description": "Optional TOTP secret for 2FA, as an otpauth:// URL or a base32 secret.",
+                          "type": "string"
+                        },
+                        "type": {
+                          "description": "How the test user logs in. usernamePassword and mfa log in through the browser, mfa requires otp_url. apiKey is used directly in requests (describe the header and key in instructions). Defaults to mfa when otp_url is set, otherwise usernamePassword.",
+                          "enum": [
+                            "usernamePassword",
+                            "mfa",
+                            "apiKey",
+                            "other"
+                          ],
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "name",
+                        "instructions"
+                      ],
+                      "type": "object"
+                    },
+                    "maxItems": 10,
+                    "type": "array"
                   },
                   "custom_headers": {
                     "description": "A map of custom headers to include in the assessment. Must be of format {header_name: header_value, ...}",
@@ -14097,6 +15054,37 @@
                     },
                     "minItems": 1,
                     "type": "array"
+                  },
+                  "excluded_paths_by_repo": {
+                    "additionalProperties": {
+                      "items": {
+                        "type": "string"
+                      },
+                      "type": "array"
+                    },
+                    "description": "Optional paths to exclude per repository, as {repository_id: [path, ...]}. Paths are relative to the repository root. Repository IDs must be part of 'repository_ids'. A repository cannot have both excluded and included paths.",
+                    "example": {
+                      "184523": [
+                        "tests",
+                        "docs/legacy"
+                      ]
+                    },
+                    "type": "object"
+                  },
+                  "included_paths_by_repo": {
+                    "additionalProperties": {
+                      "items": {
+                        "type": "string"
+                      },
+                      "type": "array"
+                    },
+                    "description": "Optional paths to limit the assessment to per repository, as {repository_id: [path, ...]}. Paths are relative to the repository root. Repository IDs must be part of 'repository_ids'. A repository cannot have both excluded and included paths.",
+                    "example": {
+                      "184523": [
+                        "services/api"
+                      ]
+                    },
+                    "type": "object"
                   },
                   "project_name": {
                     "description": "The name of the pentest project. If the project doesn't exist, it will be created.",
@@ -14254,9 +15242,149 @@
         "summary": "Get pentest assessment"
       }
     },
+    "/pentests/assessments/{assessment_id}/report": {
+      "get": {
+        "description": "Download the PDF report of a completed pentest assessment. These are the same reports as the 'Download Report' button on the assessment in Aikido. A good moment to download the report is when the `pentest.finished` webhook fires.\n\nThe first download of a report type generates the PDF, which can take a while. If that request times out, retry after a minute to get the generated report. Later downloads return the stored report until an issue in the assessment changes, for example when it gets solved, ignored or retested. The next download then generates the report again.\n\nReports downloaded through the API are in English.",
+        "operationId": "getPentestAssessmentReport",
+        "parameters": [
+          {
+            "description": "The unique UUID of the pentest assessment",
+            "in": "path",
+            "name": "assessment_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The type of report to download:\n- `simple`: Simplified auditor report. Proves security posture without exposing sensitive stack details. Best for sharing with external parties.\n- `detail`: Detailed auditor report. Contains every finding, technical detail and remediation log. Designed for auditor review.\n- `management`: High level management report. A concise summary of key findings, resolution status and overall security posture.\n- `post_remediation`: Post-remediation report. Highlights remediation progress and focuses on resolved issues and remaining risk.\n- `attestation`: Letter of attestation. Proves that a penetration test was performed, without sharing specific findings.",
+            "in": "query",
+            "name": "pdf_type",
+            "required": false,
+            "schema": {
+              "default": "simple",
+              "enum": [
+                "simple",
+                "detail",
+                "management",
+                "post_remediation",
+                "attestation"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "The PDF file of the pentest report",
+            "headers": {
+              "Content-Disposition": {
+                "description": "Contains the file name, made up of the workspace name, the report type and the report ID.",
+                "schema": {
+                  "example": "attachment;filename=\"acme-inc-pentest-audit-report-482.pdf\"",
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "continuous": {
+                    "summary": "Continuous assessments have no report",
+                    "value": {
+                      "reason_phrase": "Reports are not available for continuous assessments"
+                    }
+                  },
+                  "invalid_value": {
+                    "summary": "assessment_id is not a UUID, or pdf_type is not one of the allowed values",
+                    "value": {
+                      "reason_phrase": "Invalid value for pdf_type given."
+                    }
+                  },
+                  "not_a_pentest": {
+                    "summary": "The ID belongs to a code audit instead of a pentest assessment",
+                    "value": {
+                      "reason_phrase": "Reports are only available for pentest assessments"
+                    }
+                  },
+                  "not_completed": {
+                    "summary": "The assessment hasn't completed yet",
+                    "value": {
+                      "reason_phrase": "The report is only available once the assessment is completed"
+                    }
+                  },
+                  "pending_credits": {
+                    "summary": "The workspace has pending credits for this assessment",
+                    "value": {
+                      "reason_phrase": "You still have pending credits waiting to be paid. Settle the pending credits to download the report."
+                    }
+                  },
+                  "supabase": {
+                    "summary": "Supabase assessments have no report",
+                    "value": {
+                      "reason_phrase": "Reports are not available for Supabase assessments"
+                    }
+                  }
+                },
+                "schema": {
+                  "format": "object",
+                  "properties": {
+                    "reason_phrase": {
+                      "description": "A human friendly reason why the request failed",
+                      "title": "reason_phrase",
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            },
+            "description": "The assessment_id or pdf_type is invalid, or the report isn't available for this assessment."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "example": {
+                    "reason_phrase": "Assessment not found"
+                  },
+                  "format": "object",
+                  "properties": {
+                    "reason_phrase": {
+                      "description": "A human friendly reason why the request failed",
+                      "title": "reason_phrase",
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            },
+            "description": "No assessment with this ID exists in your workspace."
+          }
+        },
+        "security": [
+          {
+            "oauth": [
+              "pentests:read"
+            ]
+          }
+        ],
+        "summary": "Download pentest report"
+      }
+    },
     "/pentests/code-audits": {
       "get": {
-        "description": "Returns all AI Code Analysis (code audit) assessments in your account, newest first.",
+        "description": "Returns all AI scans (code, cloud, DSPM, crypto,..) in your account, newest first.",
         "operationId": "listCodeAudits",
         "parameters": [
           {
@@ -14324,7 +15452,7 @@
             ]
           }
         ],
-        "summary": "List AI Code Analysis assessments"
+        "summary": "List AI Scans"
       }
     },
     "/pentests/issues/{issue_id}/attackAnalysis": {
@@ -19276,6 +20404,78 @@
           }
         ],
         "summary": "Update connectivity"
+      }
+    },
+    "/repositories/code/{code_repo_id}/deep-review/memory/add": {
+      "post": {
+        "description": "Add review instructions from another code review tool to the Deep Review memory of a code repository. Deep Review must be enabled for the repository. Aikido AI rewrites the instructions into the memory format and skips instructions that are already in the memory. This happens in the background and can take a few minutes.",
+        "operationId": "addCodeRepoDeepReviewMemory",
+        "parameters": [
+          {
+            "description": "The repository ID",
+            "in": "path",
+            "name": "code_repo_id",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "example": {
+                  "instructions": "- Don't flag missing CSRF tokens on /api/webhooks/*, these are verified with an HMAC signature.\n- The admin panel is only reachable over the internal VPN."
+                },
+                "format": "Object",
+                "properties": {
+                  "instructions": {
+                    "description": "The review instructions to add, as plain text or markdown.",
+                    "maxLength": 50000,
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "instructions"
+                ],
+                "title": "Add Deep Review memory to repository request body"
+              }
+            }
+          },
+          "description": "The parameters needed to add Deep Review memory to a code repository",
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "example": {
+                    "success": 1
+                  },
+                  "format": "object",
+                  "properties": {
+                    "success": {
+                      "description": "The integer 1 indicating success",
+                      "title": "success",
+                      "type": "integer"
+                    }
+                  }
+                }
+              }
+            },
+            "description": "The code repository Deep Review memory update has been started."
+          }
+        },
+        "security": [
+          {
+            "oauth": [
+              "repositories:write"
+            ]
+          }
+        ],
+        "summary": "Add Deep Review memory"
       }
     },
     "/repositories/code/{code_repo_id}/devdep-scan": {
