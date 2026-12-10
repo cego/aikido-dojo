@@ -74,6 +74,7 @@ func TestLoadSpecRejects(t *testing.T) {
 		{"a non-JSON body", `{"/x": {"post": {"operationId": "a", "requestBody": {"content": {"text/plain": {"schema": {"type": "string"}}}}}}}`, "only application/json"},
 		{"an input keyword the validator doesn't enforce", `{"/x": {"get": {"operationId": "a", "parameters": [{"in": "query", "name": "q", "schema": {"type": "string", "pattern": "^a"}}]}}}`, `keyword "pattern"`},
 		{"a nested unsupported keyword", `{"/x": {"post": {"operationId": "a", "requestBody": {"content": {"application/json": {"schema": {"type": "object", "properties": {"n": {"type": "integer", "multipleOf": 2}}}}}}}}}`, `keyword "multipleOf"`},
+		{"an unsupported keyword under additionalProperties", `{"/x": {"post": {"operationId": "a", "requestBody": {"content": {"application/json": {"schema": {"type": "object", "additionalProperties": {"type": "string", "pattern": "^a"}}}}}}}}`, `keyword "pattern"`},
 		{"two scopes", `{"/x": {"get": {"operationId": "a", "security": [{"oauth": ["a:read", "b:read"]}]}}}`, "at most one oauth scope"},
 		{"a non-oauth scheme", `{"/x": {"get": {"operationId": "a", "security": [{"apiKey": []}]}}}`, "at most one oauth scope"},
 		{"a path-level key", `{"/x": {"parameters": []}}`, `unsupported path item key "parameters"`},
