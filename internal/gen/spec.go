@@ -200,11 +200,12 @@ func response(ro rawOp) SpecResponse {
 	return SpecResponse{}
 }
 
-// inputKeywords are what an input schema may use: the eleven keywords the
+// inputKeywords are what an input schema may use: the fourteen keywords the
 // validator enforces, plus annotations it can safely ignore.
 var inputKeywords = map[string]bool{
 	"type": true, "properties": true, "required": true, "enum": true, "const": true,
-	"minimum": true, "maximum": true, "maxLength": true, "items": true, "minItems": true, "oneOf": true,
+	"minimum": true, "maximum": true, "minLength": true, "maxLength": true, "items": true, "minItems": true, "maxItems": true,
+	"additionalProperties": true, "oneOf": true,
 	"description": true, "title": true, "default": true, "example": true, "format": true,
 }
 
@@ -263,6 +264,9 @@ func subschemas(s JSONSchema) []JSONSchema {
 	}
 	if items, ok := s["items"].(map[string]any); ok {
 		out = append(out, items)
+	}
+	if extra, ok := s["additionalProperties"].(map[string]any); ok {
+		out = append(out, extra)
 	}
 	for _, key := range []string{"oneOf", "anyOf", "allOf"} {
 		if list, ok := s[key].([]any); ok {

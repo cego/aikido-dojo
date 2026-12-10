@@ -1,7 +1,8 @@
 // Package validate checks a decoded JSON value against the part of JSON
 // Schema the spec's inputs use: type, properties, required, enum, const,
-// minimum, maximum, maxLength, items, minItems and oneOf. A value outside an
-// enum only warns, because the spec's enums are known to be incomplete.
+// minimum, maximum, minLength, maxLength, items, minItems, maxItems,
+// additionalProperties and oneOf. A value outside an enum only warns, because
+// the spec's enums are known to be incomplete.
 package validate
 
 import (
@@ -101,6 +102,9 @@ func checkRange(s map[string]any, n json.Number, path []string, r *Result) {
 
 // checkLength counts characters, as JSON Schema does, not bytes.
 func checkLength(s map[string]any, str string, path []string, r *Result) {
+	if lo, ok := number(s["minLength"]); ok && float64(utf8.RuneCountInString(str)) < lo {
+		r.fail(path, fmt.Sprintf("want at least %s characters, got %d", show(s["minLength"]), utf8.RuneCountInString(str)))
+	}
 	if hi, ok := number(s["maxLength"]); ok && float64(utf8.RuneCountInString(str)) > hi {
 		r.fail(path, fmt.Sprintf("want at most %s characters, got %d", show(s["maxLength"]), utf8.RuneCountInString(str)))
 	}
@@ -120,6 +124,18 @@ func checkObject(s map[string]any, obj map[string]any, path []string, r *Result)
 	for _, name := range slices.Sorted(maps.Keys(obj)) {
 		if sub, ok := props[name].(map[string]any); ok {
 			check(sub, obj[name], append(path, name), r)
+			continue
+		}
+		if _, declared := props[name]; declared {
+			continue
+		}
+		switch extra := s["additionalProperties"].(type) {
+		case bool:
+			if !extra {
+				r.fail(append(path, name), "not a property in the spec")
+			}
+		case map[string]any:
+			check(extra, obj[name], append(path, name), r)
 		}
 	}
 }
@@ -127,6 +143,9 @@ func checkObject(s map[string]any, obj map[string]any, path []string, r *Result)
 func checkArray(s map[string]any, arr []any, path []string, r *Result) {
 	if lo, ok := number(s["minItems"]); ok && float64(len(arr)) < lo {
 		r.fail(path, fmt.Sprintf("want at least %s items, got %d", show(s["minItems"]), len(arr)))
+	}
+	if hi, ok := number(s["maxItems"]); ok && float64(len(arr)) > hi {
+		r.fail(path, fmt.Sprintf("want at most %s items, got %d", show(s["maxItems"]), len(arr)))
 	}
 	items, _ := s["items"].(map[string]any)
 	for i, v := range arr {
