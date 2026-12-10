@@ -86,7 +86,7 @@ func TestCompleteEnumValues(t *testing.T) {
 		{[]string{"cloud-asset", "list", "--provider", ""}, []string{"aws", "azure", "gcp", "alibaba", "oci", "supabase", "render"}},
 		{[]string{"issue-group-severity", "update", "1", "--adjusted-severity", ""}, []string{"critical", "high", "medium", "low"}},
 		{[]string{"pr-check-config", "update", "--post-code-quality-inline-comments-min-severity", ""}, []string{"low", "medium", "high", "critical"}},
-		{[]string{"endpoint-exception", "list", ""}, []string{"npm", "pypi", "vscode", "open_vsx", "maven", "nuget", "chrome", "golang", "skills_sh"}},
+		{[]string{"endpoint-exception", "list", ""}, []string{"npm", "pypi", "vscode", "open_vsx", "maven", "nuget", "chrome", "edge", "firefox", "golang", "skills_sh", "ruby", "cargo", "packagist", "jetbrains", "homebrew"}},
 	} {
 		if got, d := complete(t, env, tt.args...); !slices.Equal(got, tt.want) || d != cobra.ShellCompDirectiveNoFileComp {
 			t.Errorf("%q: %q, directive %d; want %q, no file names", tt.args, got, d, tt.want)

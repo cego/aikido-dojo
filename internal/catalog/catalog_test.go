@@ -7,8 +7,8 @@ import (
 )
 
 func TestEveryOperationHasSchemas(t *testing.T) {
-	if len(All) != 219 {
-		t.Errorf("All = %d ops, want 219", len(All))
+	if len(All) != 229 {
+		t.Errorf("All = %d ops, want 229", len(All))
 	}
 	for _, op := range All {
 		s, err := Schemas(op.ID)

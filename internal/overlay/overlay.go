@@ -44,11 +44,13 @@ var Ops = map[string]Op{
 	"updateContainerAutofixSettings":  {Cmd: "autofix-container-config update"},
 	"getDependencyAutofixSettings":    {Cmd: "autofix-dependency-config get"},
 	"updateDependencyAutofixSettings": {Cmd: "autofix-dependency-config update"},
+	"createDependencyAutofix":         {Cmd: "autofix-dependency create"},
 	"getPentestAutofixSettings":       {Cmd: "autofix-pentest-config get"},
 	"updatePentestAutofixSettings":    {Cmd: "autofix-pentest-config update"},
 	"getSastAutofixSettings":          {Cmd: "autofix-sast-config get"},
 	"updateSastAutofixSettings":       {Cmd: "autofix-sast-config update"},
 	"listAutofixHistory":              {Cmd: "autofix-task list", Page: UntilHeader},
+	"getAutofixHistoryTask":           {Cmd: "autofix-task get"},
 	"listAutofixTaskIssues":           {Cmd: "autofix-task-issue list"},
 	"listBrokerApps":                  {Cmd: "broker-app list"},
 	"addBrokerResourceUrl":            {Cmd: "broker-resource-url create"},
@@ -57,6 +59,7 @@ var Ops = map[string]Op{
 	"getChangelogSummary":             {Cmd: "changelog-summary get"},
 	"removeCloud":                     {Cmd: "cloud delete"},
 	"listClouds":                      {Cmd: "cloud list", Page: UntilEmpty},
+	"scanCloud":                       {Cmd: "cloud scan"},
 	// Spec gives limit no maximum; live on 2026-09-30, limit=100 answered 200 and limit=100000 answered 400.
 	"getCloudAssets":  {Cmd: "cloud-asset list", Page: Page{End: api.EndField, Items: "assets", More: "hasMore"}, PageSize: 100},
 	"connectAwsCloud": {Cmd: "cloud-aws create"},
@@ -140,6 +143,9 @@ var Ops = map[string]Op{
 	"addEndpointProtectionException":          {Cmd: "endpoint-exception create"},
 	"removeEndpointProtectionException":       {Cmd: "endpoint-exception delete"},
 	"listEndpointProtectionExceptions":        {Cmd: "endpoint-exception list"},
+	"addEndpointProtectionFirewallHost":       {Cmd: "endpoint-firewall-host create"},
+	"removeEndpointProtectionFirewallHost":    {Cmd: "endpoint-firewall-host delete"},
+	"listEndpointProtectionFirewallHosts":     {Cmd: "endpoint-firewall-host list"},
 	"listEndpointProtectionInstalledPackages": {Cmd: "endpoint-package list", Page: UntilEmpty},
 	"listEndpointProtectionPermissionGroups":  {Cmd: "endpoint-permission-group list"},
 	// Live 2026-10-08: an array, empty past the last page; per_page 100 is honoured.
@@ -208,17 +214,21 @@ var Ops = map[string]Op{
 	"overwriteLicenseForPackage":    {Cmd: "package-license update"},
 	"createParentTeam":              {Cmd: "parent-team create"},
 	"updateChildTeamsForParentTeam": {Cmd: "parent-team-child update"},
-	// Spec: custom_headers maps header names to the values a pentest sends, which hold its credentials; additional_notes is for test accounts.
-	"createPentestDraftAssessment": {Cmd: "pentest-assessment create", Secret: []string{"additional_notes", "custom_headers"}},
+	// Spec: custom_headers maps header names to the values a pentest sends, which hold its credentials; additional_notes is for test accounts; credentials holds test users' passwords and TOTP secrets.
+	"createPentestDraftAssessment": {Cmd: "pentest-assessment create", Secret: []string{"additional_notes", "credentials", "custom_headers"}},
 	"getPentestAssessmentDetail":   {Cmd: "pentest-assessment get"},
 	// Live 2026-10-15: an array; neither workspace has an assessment, so paging past the end is unchecked.
 	"listPentestAssessments": {Cmd: "pentest-assessment list", Page: UntilEmpty},
 	"getAttackAnalysis":      {Cmd: "pentest-attack-analysis get"},
 	// Live 2026-10-15: an array, empty past the last page.
-	"listCodeAudits":         {Cmd: "pentest-code-audit list", Page: UntilEmpty},
-	"getCiScanDetail":        {Cmd: "pr-check get"},
-	"listCiScans":            {Cmd: "pr-check list", Page: UntilEmpty},
-	"listCiScanIssueActions": {Cmd: "pr-check-action list", Page: UntilEmpty},
+	"listCodeAudits": {Cmd: "pentest-code-audit list", Page: UntilEmpty},
+	// Spec: charges the wallet immediately.
+	"startAgenticReview":           {Cmd: "pentest-code-audit create", Destructive: true},
+	"startAgenticReviewEstimation": {Cmd: "pentest-code-audit-estimate create"},
+	"getPentestAssessmentReport":   {Cmd: "pentest-report export"},
+	"getCiScanDetail":              {Cmd: "pr-check get"},
+	"listCiScans":                  {Cmd: "pr-check list", Page: UntilEmpty},
+	"listCiScanIssueActions":       {Cmd: "pr-check-action list", Page: UntilEmpty},
 	// Spec types the 200 as one object; a live call on 2026-09-30 returned a JSON array.
 	"listPRChecksConfigurations": {Cmd: "pr-check-config list", Page: UntilEmpty, ResponseArray: true},
 	"savePRChecksConfiguration":  {Cmd: "pr-check-config update"},
@@ -235,10 +245,11 @@ var Ops = map[string]Op{
 	"detailCodeRepo":            {Cmd: "repo get"},
 	"importNewCodeRepositories": {Cmd: "repo import"},
 	// Spec types the 200 as one object; a live call on 2026-09-29 returned a JSON array.
-	"listCodeRepos":              {Cmd: "repo list", Page: UntilEmpty, ResponseArray: true},
-	"scanCodeRepo":               {Cmd: "repo scan"},
-	"updateCodeRepoConnectivity": {Cmd: "repo-connectivity update"},
-	"updateCodeRepoDevDepScan":   {Cmd: "repo-dev-dep-scan update"},
+	"listCodeRepos":               {Cmd: "repo list", Page: UntilEmpty, ResponseArray: true},
+	"scanCodeRepo":                {Cmd: "repo scan"},
+	"updateCodeRepoConnectivity":  {Cmd: "repo-connectivity update"},
+	"updateCodeRepoDevDepScan":    {Cmd: "repo-dev-dep-scan update"},
+	"addCodeRepoDeepReviewMemory": {Cmd: "repo-deep-review-memory create"},
 	// Spec: env_vars holds values such as private registry passwords.
 	"setEnvironmentVariables":       {Cmd: "repo-env-var update", Secret: []string{"env_vars"}},
 	"addCodeRepoExcludePath":        {Cmd: "repo-exclude-path create"},
