@@ -9,8 +9,8 @@ import (
 
 // SpecUpdatedAt and SpecSHA256 identify the spec snapshot this catalog was generated from.
 const (
-	SpecUpdatedAt = "2026-11-20T17:25:46Z"
-	SpecSHA256    = "cfab919c9226c99719e7589a60b98324f7ca16448a113f572b230d0f611dcafc"
+	SpecUpdatedAt = "2026-12-06T17:32:04Z"
+	SpecSHA256    = "156d75d47d62d0837164492cf451a14d46a7cb4252f948be1497e27be3e13b21"
 )
 
 // All is every generated command, sorted by command.
@@ -69,6 +69,21 @@ var All = []ops.Op{
 		Body:        &ops.Body{Required: true, Object: false},
 	},
 	{
+		ID:          "createDependencyAutofix",
+		Command:     "autofix-dependency create",
+		Method:      "POST",
+		Path:        "/autofix/dependency",
+		Summary:     "Create a dependency Autofix pull request",
+		Description: "Remediate selected open findings in a single dependency file. Aikido chooses patch/minor versions and remediation strategy, including Aikido Libraries for breaking upstream fixes. PR settings follow normal workspace and repository configuration. Omitting cve_ids attempts all known open vulnerability findings for that package in this file, across affected installed versions. Invalid requests, unresolvable CVE selections and requests with no resolvable findings are rejected without creating a task. Use the task ID to poll GET /autofix/history/{autofix_task_id} and GET /autofix/history/{autofix_task_id}/issues to retrieve the issue IDs actually targeted. Requires an active, SCM-connected repository and Autofix write access.",
+		Scope:       "autofix:write",
+		Body: &ops.Body{Required: true, Object: true,
+			Fields: []ops.Param{
+				{Name: "code_repo_id", Kind: ops.Integer, Required: true, Usage: "(required)"},
+				{Name: "target_path", Kind: ops.String, Required: true, Usage: "Repository-relative lockfile or manifest path as exposed by affected_file in the issue API. (required)"},
+			},
+		},
+	},
+	{
 		ID:          "getDependencyAutofixSettings",
 		Command:     "autofix-dependency-config get",
 		Method:      "GET",
@@ -124,6 +139,18 @@ var All = []ops.Op{
 		Description: "Update the workspace SAST & IaC AutoFix PR creation settings. PRs are created and re-evaluated every day. Use severity_filter to set which severities to autofix. Use repos_scope of \"all\" or \"selected\"; when \"selected\", pass repository IDs in repo_ids. Inactive or unknown repository IDs are filtered out. \"all\" is paying accounts only. Send enabled: false to turn SAST AutoFix off; the other fields are then ignored. This only affects SAST AutoFix, other AutoFix features keep their own settings.",
 		Scope:       "autofix:write",
 		Body:        &ops.Body{Required: true, Object: false},
+	},
+	{
+		ID:          "getAutofixHistoryTask",
+		Command:     "autofix-task get",
+		Method:      "GET",
+		Path:        "/autofix/history/{autofix_task_id}",
+		Summary:     "Get an autofix task",
+		Description: "Returns one task using the same schema as the autofix history list. Poll its status to monitor execution and retrieve the resulting pull request.",
+		Scope:       "autofix:read",
+		Args: []ops.Param{
+			{Name: "autofix_task_id", Kind: ops.Integer, Required: true, Usage: ""},
+		},
 	},
 	{
 		ID:          "listAutofixHistory",
@@ -192,7 +219,7 @@ var All = []ops.Op{
 		Method:      "POST",
 		Path:        "/bug_bounty/program/{program_id}/report",
 		Summary:     "Validate Bug Bounty Report",
-		Description: "Validates a new bug bounty report for a given program.",
+		Description: "Validates a new bug bounty report for a given program. Each validation costs 5 credits.",
 		Scope:       "bug_bounty:write",
 		Args: []ops.Param{
 			{Name: "program_id", Kind: ops.Integer, Required: true, Usage: "The ID of the bug bounty program related to the bug bounty report"},
@@ -240,6 +267,18 @@ var All = []ops.Op{
 		Description: "Returns a list of all the active clouds connected in your account",
 		Scope:       "clouds:read",
 		Paging:      &api.Paging{End: api.EndEmpty, SizeParam: "per_page", Size: 100, Items: "", More: ""},
+	},
+	{
+		ID:          "scanCloud",
+		Command:     "cloud scan",
+		Method:      "POST",
+		Path:        "/clouds/{cloud_id}/scan",
+		Summary:     "Scan cloud",
+		Description: "Triggers an on-demand rescan of a connected cloud. A cloud can only be rescanned once every 2 minutes.",
+		Scope:       "clouds:write",
+		Args: []ops.Param{
+			{Name: "cloud_id", Kind: ops.Integer, Required: true, Usage: "The ID of the cloud to scan"},
+		},
 	},
 	{
 		ID:          "getCloudAssets",
@@ -1131,11 +1170,13 @@ var All = []ops.Op{
 		Description: "Adds an exception to the endpoint protection settings",
 		Scope:       "endpoint_protection:write",
 		Args: []ops.Param{
-			{Name: "ecosystem", Kind: ops.String, Required: true, Usage: "The ecosystem to list the exceptions for (one of: npm, pypi, vscode, open_vsx, maven, nuget, chrome, golang, skills_sh)"},
+			{Name: "ecosystem", Kind: ops.String, Required: true, Usage: "The ecosystem to list the exceptions for (one of: npm, pypi, vscode, open_vsx, maven, nuget, chrome, edge, firefox, golang, skills_sh, ruby, cargo, packagist, jetbrains, homebrew)"},
 		},
 		Body: &ops.Body{Required: true, Object: true,
 			Fields: []ops.Param{
 				{Name: "bypass_default_minimum_allowed_age", Kind: ops.Boolean, Required: false, Usage: "Whether the exception bypasses the default minimum allowed age on installation. This is only applicable for allowed exceptions."},
+				{Name: "minimum_allowed_age_unit", Kind: ops.String, Required: false, Usage: "The unit of minimum_allowed_age_value. (one of: hours, days)"},
+				{Name: "minimum_allowed_age_value", Kind: ops.Integer, Required: false, Usage: "Custom minimum allowed age for this exception, replacing the default one. Requires minimum_allowed_age_unit, cannot be higher than the default setting and cannot be combined with bypass_default_minimum_allowed_age. This is only applicable for allowed exceptions."},
 				{Name: "package_name", Kind: ops.String, Required: false, Usage: "The name of the package"},
 				{Name: "permission_group_id", Kind: ops.Integer, Required: false, Usage: "The ID of the permission group related to the exception"},
 				{Name: "status", Kind: ops.String, Required: false, Usage: "The status of the exception. 'allowed' means the package is allowed to be installed, 'blocked' means the package is blocked from being installed. (one of: allowed, blocked)"},
@@ -1164,8 +1205,47 @@ var All = []ops.Op{
 		Description: "Returns a list of all the endpoint protection exceptions",
 		Scope:       "endpoint_protection:read",
 		Args: []ops.Param{
-			{Name: "ecosystem", Kind: ops.String, Required: true, Usage: "The ecosystem to list the exceptions for (one of: npm, pypi, vscode, open_vsx, maven, nuget, chrome, golang, skills_sh)"},
+			{Name: "ecosystem", Kind: ops.String, Required: true, Usage: "The ecosystem to list the exceptions for (one of: npm, pypi, vscode, open_vsx, maven, nuget, chrome, edge, firefox, golang, skills_sh, ruby, cargo, packagist, jetbrains, homebrew)"},
 		},
+	},
+	{
+		ID:          "addEndpointProtectionFirewallHost",
+		Command:     "endpoint-firewall-host create",
+		Method:      "POST",
+		Path:        "/endpoint-protection/firewall-hosts",
+		Summary:     "Add a host to firewall",
+		Description: "Adds a custom host rule to the endpoint protection firewall",
+		Scope:       "endpoint_protection:write",
+		Body: &ops.Body{Required: true, Object: true,
+			Fields: []ops.Param{
+				{Name: "host", Kind: ops.String, Required: true, Usage: "The host to add, for example example.com (required)"},
+				{Name: "mode", Kind: ops.String, Required: true, Usage: "What happens to traffic to the domain (one of: block, monitor, allow; required)"},
+				{Name: "permission_group_id", Kind: ops.Integer, Required: true, Usage: "The ID of the permission group the rule applies to, or -1 to apply it to every permission group (required)"},
+				{Name: "reason", Kind: ops.String, Required: false, Usage: "Optional explanation shown to users, up to 500 characters"},
+			},
+		},
+	},
+	{
+		ID:          "removeEndpointProtectionFirewallHost",
+		Command:     "endpoint-firewall-host delete",
+		Method:      "DELETE",
+		Path:        "/endpoint-protection/firewall-hosts/{firewall_host_id}",
+		Summary:     "Remove a host from firewall",
+		Description: "Removes a custom host rule from the endpoint protection firewall",
+		Scope:       "endpoint_protection:write",
+		Args: []ops.Param{
+			{Name: "firewall_host_id", Kind: ops.Integer, Required: true, Usage: "The ID of the firewall host rule to remove"},
+		},
+		Destructive: true,
+	},
+	{
+		ID:          "listEndpointProtectionFirewallHosts",
+		Command:     "endpoint-firewall-host list",
+		Method:      "GET",
+		Path:        "/endpoint-protection/firewall-hosts",
+		Summary:     "List custom firewall hosts",
+		Description: "Returns the custom host rules of the Device Protection firewall. A permission group ID of -1 means the rule applies to every permission group.",
+		Scope:       "endpoint_protection:read",
 	},
 	{
 		ID:          "listEndpointProtectionInstalledPackages",
@@ -2049,7 +2129,7 @@ var All = []ops.Op{
 				{Name: "repository_download_url", Kind: ops.String, Required: false, Usage: "URL to download a custom code repository. Must be provided together with 'repository_name'. If provided, 'repository_ids' should not be provided."},
 				{Name: "repository_name", Kind: ops.String, Required: false, Usage: "Name for the custom code repository. Must be provided together with 'repository_download_url'. If provided, 'repository_ids' should not be provided."},
 			},
-			Secret: []string{"additional_notes", "custom_headers"},
+			Secret: []string{"additional_notes", "credentials", "custom_headers"},
 		},
 	},
 	{
@@ -2087,14 +2167,56 @@ var All = []ops.Op{
 		},
 	},
 	{
+		ID:          "startAgenticReview",
+		Command:     "pentest-code-audit create",
+		Method:      "POST",
+		Path:        "/ai-scans/start",
+		Summary:     "Start AI scan",
+		Description: "Triggers an AI code analysis (agentic review) for one or more code repositories.\n\nRequires a completed cost estimation for this exact set of repositories (see POST /ai-scans/estimate) - call that endpoint first and wait for 'progress' to reach 100. If no such estimation is found, this request is rejected with a 400; call the estimation endpoint for these repositories and wait for it to complete, then retry. The wallet is charged immediately, based on that estimation's real codebase size.",
+		Scope:       "pentests:write",
+		Body: &ops.Body{Required: true, Object: true,
+			Fields: []ops.Param{
+				{Name: "additional_context", Kind: ops.String, Required: false, Usage: "Additional instructions/context to guide the analysis"},
+				{Name: "audit_type", Kind: ops.String, Required: false, Usage: "The type of AI code analysis to perform (one of: sast, dspm)"},
+				{Name: "credits", Kind: ops.Integer, Required: true, Usage: "The most credits to spend on this analysis, e.g. the 'credits' returned by the estimation. Its thoroughness is scaled to fit this budget, from half to one and a half times the default. Rejected with a 400 if the least thorough analysis costs more or the most thorough one costs less. (required)"},
+			},
+		},
+		Destructive: true,
+	},
+	{
 		ID:          "listCodeAudits",
 		Command:     "pentest-code-audit list",
 		Method:      "GET",
 		Path:        "/pentests/code-audits",
-		Summary:     "List AI Code Analysis assessments",
-		Description: "Returns all AI Code Analysis (code audit) assessments in your account, newest first.",
+		Summary:     "List AI Scans",
+		Description: "Returns all AI scans (code, cloud, DSPM, crypto,..) in your account, newest first.",
 		Scope:       "pentests:read",
 		Paging:      &api.Paging{End: api.EndEmpty, SizeParam: "per_page", Size: 100, Items: "", More: ""},
+	},
+	{
+		ID:          "startAgenticReviewEstimation",
+		Command:     "pentest-code-audit-estimate create",
+		Method:      "POST",
+		Path:        "/ai-scans/estimate",
+		Summary:     "Start an AI scan estimation",
+		Description: "Gets a free, non-billable cost estimate for an AI code analysis (agentic review) on one or more repositories, before deciding whether to trigger the real analysis.\n\nCalling this endpoint again with the same 'repository_ids' (and 'excluded_paths_by_repo'/'included_paths_by_repo') returns the status of the same estimation rather than starting a new one - estimations for an identical repository/path set are cached for 7 days. Call this endpoint repeatedly with the same body to poll until 'progress' reaches 100 and 'credits' is no longer null; once 'credits' is populated the estimation is complete and repeat calls simply return that same cached result.",
+		Scope:       "pentests:write",
+		Body:        &ops.Body{Required: true, Object: true},
+	},
+	{
+		ID:          "getPentestAssessmentReport",
+		Command:     "pentest-report export",
+		Method:      "GET",
+		Path:        "/pentests/assessments/{assessment_id}/report",
+		Summary:     "Download pentest report",
+		Description: "Download the PDF report of a completed pentest assessment. These are the same reports as the 'Download Report' button on the assessment in Aikido. A good moment to download the report is when the `pentest.finished` webhook fires.\n\nThe first download of a report type generates the PDF, which can take a while. If that request times out, retry after a minute to get the generated report. Later downloads return the stored report until an issue in the assessment changes, for example when it gets solved, ignored or retested. The next download then generates the report again.\n\nReports downloaded through the API are in English.",
+		Scope:       "pentests:read",
+		Args: []ops.Param{
+			{Name: "assessment_id", Kind: ops.String, Required: true, Usage: "The unique UUID of the pentest assessment"},
+		},
+		Flags: []ops.Param{
+			{Name: "pdf_type", Kind: ops.String, Required: false, Usage: "The type of report to download: (one of: simple, detail, management, post_remediation, attestation)"},
+		},
 	},
 	{
 		ID:          "getCiScanDetail",
@@ -2374,6 +2496,23 @@ var All = []ops.Op{
 		Body: &ops.Body{Required: true, Object: true,
 			Fields: []ops.Param{
 				{Name: "connectivity", Kind: ops.String, Required: true, Usage: "The connectivity level of the repository (one of: connected, not_connected, unknown; required)"},
+			},
+		},
+	},
+	{
+		ID:          "addCodeRepoDeepReviewMemory",
+		Command:     "repo-deep-review-memory create",
+		Method:      "POST",
+		Path:        "/repositories/code/{code_repo_id}/deep-review/memory/add",
+		Summary:     "Add Deep Review memory",
+		Description: "Add review instructions from another code review tool to the Deep Review memory of a code repository. Deep Review must be enabled for the repository. Aikido AI rewrites the instructions into the memory format and skips instructions that are already in the memory. This happens in the background and can take a few minutes.",
+		Scope:       "repositories:write",
+		Args: []ops.Param{
+			{Name: "code_repo_id", Kind: ops.Integer, Required: true, Usage: "The repository ID"},
+		},
+		Body: &ops.Body{Required: true, Object: true,
+			Fields: []ops.Param{
+				{Name: "instructions", Kind: ops.String, Required: true, Usage: "The review instructions to add, as plain text or markdown. (required)"},
 			},
 		},
 	},

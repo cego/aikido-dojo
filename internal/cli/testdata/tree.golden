@@ -21,6 +21,13 @@ autofix-container-config update
 	--body string
 	--body-file string
 	--dry-run bool
+autofix-dependency create
+	POST /autofix/dependency scope=autofix:write
+	--body string
+	--body-file string
+	--code-repo-id int64 required body
+	--dry-run bool
+	--target-path string required body
 autofix-dependency-config get
 	GET /repositories/autofix/dependency/settings scope=autofix:read
 autofix-dependency-config update
@@ -42,6 +49,8 @@ autofix-sast-config update
 	--body string
 	--body-file string
 	--dry-run bool
+autofix-task get <autofix_task_id>
+	GET /autofix/history/{autofix_task_id} scope=autofix:read
 autofix-task list
 	GET /autofix/history scope=autofix:read paged=per_page:20:header
 	--limit int64
@@ -78,6 +87,9 @@ cloud delete <cloud_id>
 cloud list
 	GET /clouds scope=clouds:read paged=per_page:100:empty
 	--limit int64
+cloud scan <cloud_id>
+	POST /clouds/{cloud_id}/scan scope=clouds:write
+	--dry-run bool
 cloud-asset list
 	GET /clouds/assets scope=clouds:read paged=limit:100:field:items=assets:more=hasMore
 	--asset-type stringSlice
@@ -402,6 +414,8 @@ endpoint-exception create <ecosystem>
 	--body-file string
 	--bypass-default-minimum-allowed-age bool body
 	--dry-run bool
+	--minimum-allowed-age-unit string body
+	--minimum-allowed-age-value int64 body
 	--package-name string body
 	--permission-group-id int64 body
 	--status string body
@@ -411,6 +425,21 @@ endpoint-exception delete <package_exception_id>
 	--yes bool
 endpoint-exception list <ecosystem>
 	GET /endpoint-protection/{ecosystem}/exceptions scope=endpoint_protection:read
+endpoint-firewall-host create
+	POST /endpoint-protection/firewall-hosts scope=endpoint_protection:write
+	--body string
+	--body-file string
+	--dry-run bool
+	--host string required body
+	--mode string required body
+	--permission-group-id int64 required body
+	--reason string body
+endpoint-firewall-host delete <firewall_host_id>
+	DELETE /endpoint-protection/firewall-hosts/{firewall_host_id} scope=endpoint_protection:write destructive
+	--dry-run bool
+	--yes bool
+endpoint-firewall-host list
+	GET /endpoint-protection/firewall-hosts scope=endpoint_protection:read
 endpoint-package list
 	GET /endpoint-protection/installed-packages scope=endpoint_protection:read paged=per_page:100:empty
 	--filter-device int64
@@ -732,9 +761,26 @@ pentest-assessment list
 	--limit int64
 pentest-attack-analysis get <issue_id>
 	GET /pentests/issues/{issue_id}/attackAnalysis scope=pentests:read
+pentest-code-audit create
+	POST /ai-scans/start scope=pentests:write destructive
+	--additional-context string body
+	--audit-type string body
+	--body string
+	--body-file string
+	--credits int64 required body
+	--dry-run bool
+	--yes bool
 pentest-code-audit list
 	GET /pentests/code-audits scope=pentests:read paged=per_page:100:empty
 	--limit int64
+pentest-code-audit-estimate create
+	POST /ai-scans/estimate scope=pentests:write
+	--body string
+	--body-file string
+	--dry-run bool
+pentest-report export <assessment_id>
+	GET /pentests/assessments/{assessment_id}/report scope=pentests:read
+	--pdf-type string
 pr-check get <scan_id>
 	GET /report/ciScans/{scan_id}/detail scope=reports:read
 pr-check list
@@ -861,6 +907,12 @@ repo-connectivity update <code_repo_id>
 	--body-file string
 	--connectivity string required body
 	--dry-run bool
+repo-deep-review-memory create <code_repo_id>
+	POST /repositories/code/{code_repo_id}/deep-review/memory/add scope=repositories:write
+	--body string
+	--body-file string
+	--dry-run bool
+	--instructions string required body
 repo-dev-dep-scan update <code_repo_id>
 	PUT /repositories/code/{code_repo_id}/devdep-scan scope=repositories:write
 	--body string

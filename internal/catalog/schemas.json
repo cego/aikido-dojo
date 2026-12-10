@@ -411,6 +411,61 @@
       "application/json"
     ]
   },
+  "addCodeRepoDeepReviewMemory": {
+    "command": "repo-deep-review-memory create",
+    "method": "POST",
+    "path": "/repositories/code/{code_repo_id}/deep-review/memory/add",
+    "scope": "repositories:write",
+    "args": {
+      "properties": {
+        "code_repo_id": {
+          "description": "The repository ID",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "code_repo_id"
+      ],
+      "type": "object"
+    },
+    "flags": {
+      "properties": {},
+      "type": "object"
+    },
+    "body": {
+      "example": {
+        "instructions": "- Don't flag missing CSRF tokens on /api/webhooks/*, these are verified with an HMAC signature.\n- The admin panel is only reachable over the internal VPN."
+      },
+      "properties": {
+        "instructions": {
+          "description": "The review instructions to add, as plain text or markdown.",
+          "maxLength": 50000,
+          "type": "string"
+        }
+      },
+      "required": [
+        "instructions"
+      ],
+      "title": "Add Deep Review memory to repository request body",
+      "type": "object"
+    },
+    "response": {
+      "example": {
+        "success": 1
+      },
+      "properties": {
+        "success": {
+          "description": "The integer 1 indicating success",
+          "title": "success",
+          "type": "integer"
+        }
+      },
+      "type": "object"
+    },
+    "response_types": [
+      "application/json"
+    ]
+  },
   "addCodeRepoExcludePath": {
     "command": "repo-exclude-path create",
     "method": "POST",
@@ -596,8 +651,15 @@
             "maven",
             "nuget",
             "chrome",
+            "edge",
+            "firefox",
             "golang",
-            "skills_sh"
+            "skills_sh",
+            "ruby",
+            "cargo",
+            "packagist",
+            "jetbrains",
+            "homebrew"
           ],
           "type": "string"
         }
@@ -616,6 +678,18 @@
         "bypass_default_minimum_allowed_age": {
           "description": "Whether the exception bypasses the default minimum allowed age on installation. This is only applicable for allowed exceptions.",
           "type": "boolean"
+        },
+        "minimum_allowed_age_unit": {
+          "description": "The unit of minimum_allowed_age_value.",
+          "enum": [
+            "hours",
+            "days"
+          ],
+          "type": "string"
+        },
+        "minimum_allowed_age_value": {
+          "description": "Custom minimum allowed age for this exception, replacing the default one. Requires minimum_allowed_age_unit, cannot be higher than the default setting and cannot be combined with bypass_default_minimum_allowed_age. This is only applicable for allowed exceptions.",
+          "type": "integer"
         },
         "package_name": {
           "description": "The name of the package",
@@ -643,6 +717,66 @@
       "properties": {
         "package_exception_id": {
           "description": "The ID of the newly added exception",
+          "type": "integer"
+        }
+      },
+      "type": "object"
+    },
+    "response_types": [
+      "application/json"
+    ]
+  },
+  "addEndpointProtectionFirewallHost": {
+    "command": "endpoint-firewall-host create",
+    "method": "POST",
+    "path": "/endpoint-protection/firewall-hosts",
+    "scope": "endpoint_protection:write",
+    "args": {
+      "properties": {},
+      "type": "object"
+    },
+    "flags": {
+      "properties": {},
+      "type": "object"
+    },
+    "body": {
+      "properties": {
+        "host": {
+          "description": "The host to add, for example example.com",
+          "type": "string"
+        },
+        "mode": {
+          "description": "What happens to traffic to the domain",
+          "enum": [
+            "block",
+            "monitor",
+            "allow"
+          ],
+          "type": "string"
+        },
+        "permission_group_id": {
+          "description": "The ID of the permission group the rule applies to, or -1 to apply it to every permission group",
+          "type": "integer"
+        },
+        "reason": {
+          "description": "Optional explanation shown to users, up to 500 characters",
+          "type": "string"
+        }
+      },
+      "required": [
+        "host",
+        "mode",
+        "permission_group_id"
+      ],
+      "type": "object"
+    },
+    "response": {
+      "example": {
+        "success": 1
+      },
+      "properties": {
+        "success": {
+          "description": "1 when the host was added",
           "type": "integer"
         }
       },
@@ -1781,6 +1915,90 @@
       "application/json"
     ]
   },
+  "createDependencyAutofix": {
+    "command": "autofix-dependency create",
+    "method": "POST",
+    "path": "/autofix/dependency",
+    "scope": "autofix:write",
+    "args": {
+      "properties": {},
+      "type": "object"
+    },
+    "flags": {
+      "properties": {},
+      "type": "object"
+    },
+    "body": {
+      "additionalProperties": false,
+      "properties": {
+        "code_repo_id": {
+          "minimum": 1,
+          "type": "integer"
+        },
+        "packages": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "cve_ids": {
+                "description": "Vulnerability IDs as exposed by cve_id in the issue API, including CVE, AIKIDO and GHSA identifiers. Every supplied ID must match an open finding for this package in this file, and every matching finding must be resolvable. Omitting this field attempts all open findings best-effort; unresolvable findings are not targeted. This is not an upgrade to the latest version.",
+                "items": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "maxItems": 100,
+                "minItems": 1,
+                "type": "array"
+              },
+              "name": {
+                "description": "Package name as exposed by affected_package in the issue API. Names must be unique within the request.",
+                "minLength": 1,
+                "type": "string"
+              }
+            },
+            "required": [
+              "name"
+            ],
+            "type": "object"
+          },
+          "maxItems": 50,
+          "minItems": 1,
+          "type": "array"
+        },
+        "target_path": {
+          "description": "Repository-relative lockfile or manifest path as exposed by affected_file in the issue API.",
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "code_repo_id",
+        "target_path",
+        "packages"
+      ],
+      "type": "object"
+    },
+    "response": {
+      "properties": {
+        "status": {
+          "enum": [
+            "creating"
+          ],
+          "type": "string"
+        },
+        "task_id": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "task_id",
+        "status"
+      ],
+      "type": "object"
+    },
+    "response_types": [
+      "application/json"
+    ]
+  },
   "createDomain": {
     "command": "domain create",
     "method": "POST",
@@ -2036,9 +2254,9 @@
         ],
         "project_name": "My Security Project",
         "repository_ids": [
-          1,
-          2,
-          3
+          184523,
+          184907,
+          185312
         ]
       },
       "properties": {
@@ -2046,6 +2264,43 @@
           "description": "Optional notes for the assessment, such as test accounts or behavior the code and documentation do not cover. Shown as additional notes in the draft.",
           "maxLength": 2000,
           "type": "string"
+        },
+        "credentials": {
+          "description": "Optional test users the agents can log in with (max 10).",
+          "items": {
+            "properties": {
+              "instructions": {
+                "description": "Plain-language login instructions, including the login URL, username and password.",
+                "maxLength": 2000,
+                "type": "string"
+              },
+              "name": {
+                "description": "Name of the test user, e.g. \"Admin\".",
+                "type": "string"
+              },
+              "otp_url": {
+                "description": "Optional TOTP secret for 2FA, as an otpauth:// URL or a base32 secret.",
+                "type": "string"
+              },
+              "type": {
+                "description": "How the test user logs in. usernamePassword and mfa log in through the browser, mfa requires otp_url. apiKey is used directly in requests (describe the header and key in instructions). Defaults to mfa when otp_url is set, otherwise usernamePassword.",
+                "enum": [
+                  "usernamePassword",
+                  "mfa",
+                  "apiKey",
+                  "other"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "name",
+              "instructions"
+            ],
+            "type": "object"
+          },
+          "maxItems": 10,
+          "type": "array"
         },
         "custom_headers": {
           "description": "A map of custom headers to include in the assessment. Must be of format {header_name: header_value, ...}",
@@ -2058,6 +2313,37 @@
           },
           "minItems": 1,
           "type": "array"
+        },
+        "excluded_paths_by_repo": {
+          "additionalProperties": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "description": "Optional paths to exclude per repository, as {repository_id: [path, ...]}. Paths are relative to the repository root. Repository IDs must be part of 'repository_ids'. A repository cannot have both excluded and included paths.",
+          "example": {
+            "184523": [
+              "tests",
+              "docs/legacy"
+            ]
+          },
+          "type": "object"
+        },
+        "included_paths_by_repo": {
+          "additionalProperties": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "description": "Optional paths to limit the assessment to per repository, as {repository_id: [path, ...]}. Paths are relative to the repository root. Repository IDs must be part of 'repository_ids'. A repository cannot have both excluded and included paths.",
+          "example": {
+            "184523": [
+              "services/api"
+            ]
+          },
+          "type": "object"
         },
         "project_name": {
           "description": "The name of the pentest project. If the project doesn't exist, it will be created.",
@@ -4058,6 +4344,192 @@
         }
       },
       "title": "attack analysis response",
+      "type": "object"
+    },
+    "response_types": [
+      "application/json"
+    ]
+  },
+  "getAutofixHistoryTask": {
+    "command": "autofix-task get",
+    "method": "GET",
+    "path": "/autofix/history/{autofix_task_id}",
+    "scope": "autofix:read",
+    "args": {
+      "properties": {
+        "autofix_task_id": {
+          "minimum": 1,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "autofix_task_id"
+      ],
+      "type": "object"
+    },
+    "flags": {
+      "properties": {},
+      "type": "object"
+    },
+    "response": {
+      "example": {
+        "autofix_target": {
+          "code_repo_id": 1,
+          "location": "package-lock.json",
+          "title": "lodash → 4.17.21"
+        },
+        "finished_at": 1783119840,
+        "id": 12345,
+        "pull_request": {
+          "close_reason": "unknown",
+          "url": "https://github.com/org/repo/pull/123"
+        },
+        "status": "pr_open",
+        "triggered_at": 1783119723,
+        "triggered_by": {
+          "type": "user",
+          "user_id": 42
+        },
+        "type": "dependency"
+      },
+      "properties": {
+        "autofix_target": {
+          "properties": {
+            "code_repo_id": {
+              "description": "The code repository ID in Aikido.",
+              "type": [
+                "integer",
+                "string"
+              ]
+            },
+            "location": {
+              "description": "The file path or lockfile location targeted by the autofix.",
+              "type": "string"
+            },
+            "title": {
+              "description": "A human readable title describing the autofix target.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "code_repo_id",
+            "location",
+            "title"
+          ],
+          "title": "Autofix target",
+          "type": "object"
+        },
+        "finished_at": {
+          "description": "Unix timestamp when the autofix task finished. Null while the task is still running.",
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "id": {
+          "description": "The autofix task ID.",
+          "type": "integer"
+        },
+        "pull_request": {
+          "description": "The pull request created by the autofix. Can be null if no pull request was created.",
+          "oneOf": [
+            {
+              "properties": {
+                "close_reason": {
+                  "description": "Why Aikido closed this pull request. `superseded_by_user_request` and `superseded_by_cron` mean it was replaced by a newer autofix pull request, `issue_resolved` means the linked issues were already resolved elsewhere, and `unknown` means the pull request is still open or was closed outside of Aikido.",
+                  "enum": [
+                    "unknown",
+                    "superseded_by_user_request",
+                    "superseded_by_cron",
+                    "issue_resolved"
+                  ],
+                  "type": "string"
+                },
+                "url": {
+                  "description": "The URL of the pull request created by the autofix.",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "url",
+                "close_reason"
+              ],
+              "title": "Pull request",
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "status": {
+          "description": "The current status of the autofix task.",
+          "enum": [
+            "creating",
+            "preview_available",
+            "preview_failed",
+            "autofix_failed",
+            "pr_open",
+            "pr_merged",
+            "pr_closed",
+            "pr_created",
+            "no_fix"
+          ],
+          "type": "string"
+        },
+        "triggered_at": {
+          "description": "Unix timestamp when the autofix task was triggered.",
+          "type": "integer"
+        },
+        "triggered_by": {
+          "properties": {
+            "type": {
+              "description": "Whether the autofix was triggered automatically by Aikido, by a user, or through the customer API.",
+              "enum": [
+                "automatic",
+                "api",
+                "user"
+              ],
+              "type": "string"
+            },
+            "user_id": {
+              "description": "The Aikido user ID of the user who triggered the autofix. -1 for API requests, automatic triggers or unknown users.",
+              "type": "integer"
+            }
+          },
+          "required": [
+            "type",
+            "user_id"
+          ],
+          "title": "Triggered by",
+          "type": "object"
+        },
+        "type": {
+          "description": "The type of autofix task.",
+          "enum": [
+            "dependency",
+            "container",
+            "pentest",
+            "code_audit",
+            "iac",
+            "sast",
+            "zen",
+            "lockfile"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "type",
+        "status",
+        "triggered_by",
+        "autofix_target",
+        "triggered_at",
+        "finished_at",
+        "pull_request"
+      ],
+      "title": "Autofix history item",
       "type": "object"
     },
     "response_types": [
@@ -6843,6 +7315,9 @@
         "container_repo_name": "aikido/test-service",
         "cve_id": "AIKIDO-2020-123",
         "cve_id_alias": "CVE-2020-7598",
+        "cwe_classes": [
+          "CWE-1321"
+        ],
         "domain_id": 4,
         "domain_name": "https://aikido.dev",
         "first_detected_at": 1700489005,
@@ -6964,6 +7439,13 @@
         "cve_id_alias": {
           "description": "An alternative CVE ID when the issue is related to a AIKIDO CVE. This value will be 'null' if the issue is not related to a AIKIDO CVE.",
           "type": "string"
+        },
+        "cwe_classes": {
+          "description": "A list of CWE classes that apply to this issue",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
         },
         "domain_id": {
           "description": "The id of the domain where this issue was found",
@@ -7165,6 +7647,9 @@
           "container_repo_name": "aikido/test-service",
           "cve_id": "AIKIDO-2020-123",
           "cve_id_alias": "CVE-2020-7598",
+          "cwe_classes": [
+            "CWE-1321"
+          ],
           "domain_id": 4,
           "domain_name": "https://aikido.dev",
           "first_detected_at": 1700489005,
@@ -7280,6 +7765,13 @@
           "cve_id_alias": {
             "description": "An alternative CVE ID when the issue is related to a AIKIDO CVE. This value will be 'null' if the issue is not related to a AIKIDO CVE.",
             "type": "string"
+          },
+          "cwe_classes": {
+            "description": "A list of CWE classes that apply to this issue",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
           },
           "domain_id": {
             "description": "The id of the domain where this issue was found",
@@ -8354,6 +8846,45 @@
     },
     "response_types": [
       "application/json"
+    ]
+  },
+  "getPentestAssessmentReport": {
+    "command": "pentest-report export",
+    "method": "GET",
+    "path": "/pentests/assessments/{assessment_id}/report",
+    "scope": "pentests:read",
+    "args": {
+      "properties": {
+        "assessment_id": {
+          "description": "The unique UUID of the pentest assessment",
+          "format": "uuid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "assessment_id"
+      ],
+      "type": "object"
+    },
+    "flags": {
+      "properties": {
+        "pdf_type": {
+          "default": "simple",
+          "description": "The type of report to download:\n- `simple`: Simplified auditor report. Proves security posture without exposing sensitive stack details. Best for sharing with external parties.\n- `detail`: Detailed auditor report. Contains every finding, technical detail and remediation log. Designed for auditor review.\n- `management`: High level management report. A concise summary of key findings, resolution status and overall security posture.\n- `post_remediation`: Post-remediation report. Highlights remediation progress and focuses on resolved issues and remaining risk.\n- `attestation`: Letter of attestation. Proves that a penetration test was performed, without sharing specific findings.",
+          "enum": [
+            "simple",
+            "detail",
+            "management",
+            "post_remediation",
+            "attestation"
+          ],
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "response_types": [
+      "application/pdf"
     ]
   },
   "getPentestAutofixSettings": {
@@ -10202,15 +10733,16 @@
           "triggered_by": {
             "properties": {
               "type": {
-                "description": "Whether the autofix was triggered automatically by Aikido or by a user.",
+                "description": "Whether the autofix was triggered automatically by Aikido, by a user, or through the customer API.",
                 "enum": [
                   "automatic",
+                  "api",
                   "user"
                 ],
                 "type": "string"
               },
               "user_id": {
-                "description": "The Aikido user ID of the user who triggered the autofix. -1 for automatic triggers or unknown users.",
+                "description": "The Aikido user ID of the user who triggered the autofix. -1 for API requests, automatic triggers or unknown users.",
                 "type": "integer"
               }
             },
@@ -12134,6 +12666,7 @@
           "mac_address": "3C:22:FB:8A:41:7E",
           "name": "Yuri's MacBook Pro",
           "os": "macos",
+          "parent_device_id": null,
           "permission_group_id": 1,
           "permission_group_name": "Default",
           "serial_number": "C02XL0GHJGH5",
@@ -12147,12 +12680,27 @@
           "mac_address": null,
           "name": "Sugman's MacBook Pro",
           "os": "macos",
+          "parent_device_id": null,
           "permission_group_id": 2,
           "permission_group_name": "Sales",
           "serial_number": null,
           "status": "offline",
           "user": "Sugman Utz",
           "version": "1.0.3"
+        },
+        {
+          "id": 3,
+          "last_heartbeat_at": 1716854400,
+          "mac_address": null,
+          "name": "api-dev-container",
+          "os": "linux",
+          "parent_device_id": 1,
+          "permission_group_id": 1,
+          "permission_group_name": "Default",
+          "serial_number": null,
+          "status": "protected",
+          "user": "Yuri Dart",
+          "version": "1.0.0"
         }
       ],
       "items": {
@@ -12177,6 +12725,11 @@
           "os": {
             "description": "The operating system of the device",
             "type": "string"
+          },
+          "parent_device_id": {
+            "description": "The ID of the host device for Docker containers and WSL distros, or null if the device is a host itself. The host can be missing from this list when it is archived or uninstalled",
+            "nullable": true,
+            "type": "integer"
           },
           "permission_group_id": {
             "description": "The ID of the permission group related to the device",
@@ -12235,8 +12788,15 @@
             "maven",
             "nuget",
             "chrome",
+            "edge",
+            "firefox",
             "golang",
-            "skills_sh"
+            "skills_sh",
+            "ruby",
+            "cargo",
+            "packagist",
+            "jetbrains",
+            "homebrew"
           ],
           "type": "string"
         }
@@ -12253,9 +12813,12 @@
     "response": {
       "example": [
         {
-          "bypass_default_minimum_allowed_age": false,
+          "bypass_default_minimum_allowed_age": true,
           "ecosystem": "npm",
           "id": 1,
+          "minimum_allowed_age_mode": "custom",
+          "minimum_allowed_age_unit": "hours",
+          "minimum_allowed_age_value": 24,
           "package_name": "lodash",
           "permission_group_id": 1,
           "permission_group_name": "Default",
@@ -12284,6 +12847,29 @@
             "description": "The ID of the exception",
             "type": "integer"
           },
+          "minimum_allowed_age_mode": {
+            "description": "How the minimum allowed age applies to the exception. 'follow_normal_rule' uses the default minimum allowed age, 'disable' removes it, 'custom' uses the value and unit below. Only applicable for allowed exceptions.",
+            "enum": [
+              "follow_normal_rule",
+              "disable",
+              "custom"
+            ],
+            "type": "string"
+          },
+          "minimum_allowed_age_unit": {
+            "description": "The unit of the custom minimum allowed age. Only set when minimum_allowed_age_mode is 'custom'.",
+            "enum": [
+              "hours",
+              "days"
+            ],
+            "nullable": true,
+            "type": "string"
+          },
+          "minimum_allowed_age_value": {
+            "description": "The custom minimum allowed age. Only set when minimum_allowed_age_mode is 'custom'.",
+            "nullable": true,
+            "type": "integer"
+          },
           "package_name": {
             "description": "The name of the package",
             "type": "string"
@@ -12302,6 +12888,65 @@
               "allowed",
               "blocked"
             ],
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "type": "array"
+    },
+    "response_types": [
+      "application/json"
+    ]
+  },
+  "listEndpointProtectionFirewallHosts": {
+    "command": "endpoint-firewall-host list",
+    "method": "GET",
+    "path": "/endpoint-protection/firewall-hosts",
+    "scope": "endpoint_protection:read",
+    "args": {
+      "properties": {},
+      "type": "object"
+    },
+    "flags": {
+      "properties": {},
+      "type": "object"
+    },
+    "response": {
+      "example": [
+        {
+          "host": "example.com",
+          "id": 1,
+          "mode": "block",
+          "permission_group_id": -1,
+          "reason": "Not allowed by policy"
+        }
+      ],
+      "items": {
+        "properties": {
+          "host": {
+            "description": "The host the rule applies to",
+            "type": "string"
+          },
+          "id": {
+            "description": "The ID of the rule",
+            "type": "integer"
+          },
+          "mode": {
+            "description": "What happens to traffic to the domain",
+            "enum": [
+              "block",
+              "monitor",
+              "allow"
+            ],
+            "type": "string"
+          },
+          "permission_group_id": {
+            "description": "The ID of the permission group the rule applies to, -1 for all groups",
+            "type": "integer"
+          },
+          "reason": {
+            "description": "The reason given for the rule, empty if none",
             "type": "string"
           }
         },
@@ -12773,11 +13418,11 @@
       "items": {
         "properties": {
           "code_repo_id": {
-            "description": "The code repository ID",
+            "description": "The code repository ID. Is -1 when the package comes from a container image rather than a code repository (in that case container_repo_id is set)",
             "type": "integer"
           },
           "container_repo_id": {
-            "description": "The container repository ID",
+            "description": "The container repository ID. Is -1 when the package comes from a code repository rather than a container image (in that case code_repo_id is set)",
             "type": "integer"
           },
           "language": {
@@ -15089,6 +15734,43 @@
       "application/json"
     ]
   },
+  "removeEndpointProtectionFirewallHost": {
+    "command": "endpoint-firewall-host delete",
+    "method": "DELETE",
+    "path": "/endpoint-protection/firewall-hosts/{firewall_host_id}",
+    "scope": "endpoint_protection:write",
+    "args": {
+      "properties": {
+        "firewall_host_id": {
+          "description": "The ID of the firewall host rule to remove",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "firewall_host_id"
+      ],
+      "type": "object"
+    },
+    "flags": {
+      "properties": {},
+      "type": "object"
+    },
+    "response": {
+      "example": {
+        "success": 1
+      },
+      "properties": {
+        "success": {
+          "description": "The integer 1 indicating success",
+          "type": "integer"
+        }
+      },
+      "type": "object"
+    },
+    "response_types": [
+      "application/json"
+    ]
+  },
   "removeSubdomain": {
     "command": "subdomain delete",
     "method": "DELETE",
@@ -15812,6 +16494,46 @@
       "application/json"
     ]
   },
+  "scanCloud": {
+    "command": "cloud scan",
+    "method": "POST",
+    "path": "/clouds/{cloud_id}/scan",
+    "scope": "clouds:write",
+    "args": {
+      "properties": {
+        "cloud_id": {
+          "description": "The ID of the cloud to scan",
+          "format": "int32",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "cloud_id"
+      ],
+      "type": "object"
+    },
+    "flags": {
+      "properties": {},
+      "type": "object"
+    },
+    "response": {
+      "example": {
+        "success": true
+      },
+      "properties": {
+        "success": {
+          "description": "The boolean true indicating success",
+          "title": "success",
+          "type": "boolean"
+        }
+      },
+      "type": "object"
+    },
+    "response_types": [
+      "application/json"
+    ]
+  },
   "scanCodeRepo": {
     "command": "repo scan",
     "method": "POST",
@@ -16156,6 +16878,177 @@
           "type": "integer"
         }
       },
+      "type": "object"
+    },
+    "response_types": [
+      "application/json"
+    ]
+  },
+  "startAgenticReview": {
+    "command": "pentest-code-audit create",
+    "method": "POST",
+    "path": "/ai-scans/start",
+    "scope": "pentests:write",
+    "args": {
+      "properties": {},
+      "type": "object"
+    },
+    "flags": {
+      "properties": {},
+      "type": "object"
+    },
+    "body": {
+      "description": "",
+      "example": {
+        "audit_type": "sast",
+        "credits": 120,
+        "excluded_paths_by_repo": {
+          "123": [
+            "vendor/**"
+          ]
+        },
+        "repository_ids": [
+          123,
+          456
+        ]
+      },
+      "properties": {
+        "additional_context": {
+          "description": "Additional instructions/context to guide the analysis",
+          "type": "string"
+        },
+        "audit_type": {
+          "default": "sast",
+          "description": "The type of AI code analysis to perform",
+          "enum": [
+            "sast",
+            "dspm"
+          ],
+          "type": "string"
+        },
+        "credits": {
+          "description": "The most credits to spend on this analysis, e.g. the 'credits' returned by the estimation. Its thoroughness is scaled to fit this budget, from half to one and a half times the default. Rejected with a 400 if the least thorough analysis costs more or the most thorough one costs less.",
+          "type": "integer"
+        },
+        "excluded_paths_by_repo": {
+          "description": "Map of repository ID to an array of glob paths to exclude from the analysis, e.g. { \"123\": [\"vendor/**\"] }",
+          "type": "object"
+        },
+        "included_paths_by_repo": {
+          "description": "Map of repository ID to an array of glob paths to restrict the analysis to, e.g. { \"123\": [\"src/**\"] }",
+          "type": "object"
+        },
+        "repository_ids": {
+          "description": "An array of existing code repository IDs to analyze. Cannot be empty, duplicates are ignored, maximum 50.",
+          "items": {
+            "type": "integer"
+          },
+          "maxItems": 50,
+          "minItems": 1,
+          "type": "array"
+        }
+      },
+      "required": [
+        "repository_ids",
+        "credits"
+      ],
+      "title": "start agentic review request body",
+      "type": "object"
+    },
+    "response": {
+      "example": {
+        "pentest_uuid": "550e8400-e29b-41d4-a716-446655440000"
+      },
+      "properties": {
+        "pentest_uuid": {
+          "description": "The unique identifier of the started AI code analysis",
+          "title": "pentest uuid",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "response_types": [
+      "application/json"
+    ]
+  },
+  "startAgenticReviewEstimation": {
+    "command": "pentest-code-audit-estimate create",
+    "method": "POST",
+    "path": "/ai-scans/estimate",
+    "scope": "pentests:write",
+    "args": {
+      "properties": {},
+      "type": "object"
+    },
+    "flags": {
+      "properties": {},
+      "type": "object"
+    },
+    "body": {
+      "description": "",
+      "example": {
+        "repository_ids": [
+          123,
+          456
+        ]
+      },
+      "properties": {
+        "excluded_paths_by_repo": {
+          "description": "Map of repository ID to an array of glob paths to exclude, e.g. { \"123\": [\"vendor/**\"] }",
+          "type": "object"
+        },
+        "included_paths_by_repo": {
+          "description": "Map of repository ID to an array of glob paths to restrict to, e.g. { \"123\": [\"src/**\"] }",
+          "type": "object"
+        },
+        "repository_ids": {
+          "description": "An array of existing code repository IDs to estimate. Cannot be empty, duplicates are ignored, maximum 50.",
+          "items": {
+            "type": "integer"
+          },
+          "maxItems": 50,
+          "minItems": 1,
+          "type": "array"
+        }
+      },
+      "required": [
+        "repository_ids"
+      ],
+      "title": "start agentic review estimation request body",
+      "type": "object"
+    },
+    "response": {
+      "example": {
+        "created_at": "2026-09-01T12:00:00.000Z",
+        "credits": null,
+        "pentest_estimation_uuid": "550e8400-e29b-41d4-a716-446655440000",
+        "progress": 40
+      },
+      "properties": {
+        "created_at": {
+          "description": "When the estimation was originally created. Unchanged across repeat calls for the same repositories, since those return the same cached estimation rather than creating a new one.",
+          "type": "string"
+        },
+        "credits": {
+          "description": "The estimated number of credits the real analysis would cost. Null until the estimation completes.",
+          "nullable": true,
+          "type": "number"
+        },
+        "pentest_estimation_uuid": {
+          "description": "The unique identifier of the estimation.",
+          "type": "string"
+        },
+        "progress": {
+          "description": "Estimation progress, from 0 to 100.",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "pentest_estimation_uuid",
+        "progress",
+        "created_at"
+      ],
       "type": "object"
     },
     "response_types": [

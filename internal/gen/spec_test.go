@@ -100,7 +100,7 @@ func TestLoadVendoredSpec(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(s.Ops) != 219 {
-		t.Errorf("ops = %d, want the 219 of the 2026-11-20 snapshot", len(s.Ops))
+	if len(s.Ops) != 229 {
+		t.Errorf("ops = %d, want the 229 of the 2026-12-06 snapshot", len(s.Ops))
 	}
 }
