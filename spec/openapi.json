@@ -1990,7 +1990,8 @@
                   "alibaba",
                   "oci",
                   "supabase",
-                  "render"
+                  "render",
+                  "scaleway"
                 ],
                 "type": "string"
               },
@@ -2750,6 +2751,102 @@
           }
         ],
         "summary": "List cloud rules"
+      }
+    },
+    "/clouds/scaleway/{cloud_id}/credentials": {
+      "put": {
+        "description": "Update the credentials for a Scaleway cloud. To request a scan with the new credentials, call POST /clouds/{cloud_id}/scan separately.",
+        "operationId": "updateScalewayCloudCredentials",
+        "parameters": [
+          {
+            "description": "The ID of the cloud integration",
+            "in": "path",
+            "name": "cloud_id",
+            "required": true,
+            "schema": {
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "description": "",
+                "example": {
+                  "access_key": "MY_ACCESS_KEY",
+                  "secret_key": "MY_SECRET_KEY"
+                },
+                "format": "Object",
+                "properties": {
+                  "access_key": {
+                    "description": "Generated access key for the Scaleway IAM application key used for aikido scanning.",
+                    "type": "string"
+                  },
+                  "secret_key": {
+                    "description": "Generated secret key for the Scaleway IAM application key used for aikido scanning",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "access_key",
+                  "secret_key"
+                ],
+                "title": "Update Scaleway cloud's credentials request body"
+              }
+            }
+          },
+          "description": "The parameters needed to update a Scaleway cloud's credentials",
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "example": {
+                    "status": "ok"
+                  },
+                  "format": "object",
+                  "properties": {
+                    "status": {
+                      "title": "Status of the request",
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            },
+            "description": "The cloud environment has been successfully updated"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "format": "object",
+                  "properties": {
+                    "error": {
+                      "description": "A human friendly reason why the request failed",
+                      "title": "error",
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            },
+            "description": "One or more of the provided fields are invalid."
+          }
+        },
+        "security": [
+          {
+            "oauth": [
+              "clouds:write"
+            ]
+          }
+        ],
+        "summary": "Update Scaleway cloud"
       }
     },
     "/clouds/{cloud_id}": {
@@ -6864,6 +6961,9 @@
                     "dataleaks": {
                       "example": [
                         {
+                          "breaches": [
+                            "myspace.com"
+                          ],
                           "email": "jane.doe@example.com",
                           "id": "123e4567-e89b-12d3-a456-426614174000",
                           "last_breach_date": 1705276800,
@@ -6875,6 +6975,11 @@
                         "description": "A leaked credential found for the domain",
                         "format": "Object",
                         "properties": {
+                          "breaches": {
+                            "description": "The known breach sources for this data leak",
+                            "title": "breaches",
+                            "type": "array"
+                          },
                           "email": {
                             "description": "The leaked email address",
                             "title": "email",
@@ -15048,7 +15153,7 @@
                     "type": "object"
                   },
                   "domains": {
-                    "description": "An array of domain URLs to include in the pentest assessment. Cannot be empty.",
+                    "description": "An array of domain URLs to include in the pentest assessment (e.g. https://qa.example.com). For 'network' pentests, the root domains to test (e.g. example.com). Cannot be empty.",
                     "items": {
                       "type": "string"
                     },
@@ -15103,6 +15208,15 @@
                   },
                   "repository_name": {
                     "description": "Name for the custom code repository. Must be provided together with 'repository_download_url'. If provided, 'repository_ids' should not be provided.",
+                    "type": "string"
+                  },
+                  "type": {
+                    "default": "web_app",
+                    "description": "Optional type of pentest. A 'network' pentest tests the subdomains of the root domains in 'domains', which are discovered when finishing the draft in Aikido. It only uses 'project_name' and 'domains'.",
+                    "enum": [
+                      "web_app",
+                      "network"
+                    ],
                     "type": "string"
                   }
                 },
@@ -25347,7 +25461,8 @@
                           "pentest.paused",
                           "pentest.finished",
                           "pentest.failed",
-                          "pentest.cancelled"
+                          "pentest.cancelled",
+                          "task_tracking.creation.failed"
                         ],
                         "title": "webhook event type",
                         "type": "string"
@@ -25435,7 +25550,8 @@
                       "pentest.paused",
                       "pentest.finished",
                       "pentest.failed",
-                      "pentest.cancelled"
+                      "pentest.cancelled",
+                      "task_tracking.creation.failed"
                     ],
                     "type": "string"
                   },
