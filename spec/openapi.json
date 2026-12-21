@@ -353,7 +353,7 @@
                     "type": "string"
                   },
                   "credits": {
-                    "description": "The most credits to spend on this analysis, e.g. the 'credits' returned by the estimation. Its thoroughness is scaled to fit this budget, from half to one and a half times the default. Rejected with a 400 if the least thorough analysis costs more or the most thorough one costs less.",
+                    "description": "The most credits to spend on this analysis, e.g. the 'credits' returned by the estimation. Its thoroughness is scaled to fit this budget. Rejected with a 400 if the budget is too low or too high to scale to.",
                     "type": "integer"
                   },
                   "excluded_paths_by_repo": {
@@ -1990,7 +1990,9 @@
                   "alibaba",
                   "oci",
                   "supabase",
-                  "render"
+                  "render",
+                  "scaleway",
+                  "entra"
                 ],
                 "type": "string"
               },
@@ -2433,6 +2435,112 @@
         "summary": "Update Azure cloud"
       }
     },
+    "/clouds/entra/{cloud_id}/credentials": {
+      "put": {
+        "description": "Validate and rotate the client secret for a Microsoft Entra ID cloud, then request a cloud scan. The existing tenant and application IDs are retained.",
+        "operationId": "updateEntraCloudCredentials",
+        "parameters": [
+          {
+            "description": "The ID of the cloud integration",
+            "in": "path",
+            "name": "cloud_id",
+            "required": true,
+            "schema": {
+              "format": "int32",
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "description": "",
+                "example": {
+                  "client_secret": "MY_CLIENT_SECRET"
+                },
+                "properties": {
+                  "client_secret": {
+                    "description": "New client secret value for the registered Entra application.",
+                    "minLength": 1,
+                    "type": "string",
+                    "writeOnly": true
+                  }
+                },
+                "required": [
+                  "client_secret"
+                ],
+                "title": "Update Entra cloud's credentials request body",
+                "type": "object"
+              }
+            }
+          },
+          "description": "The parameters needed to update an Entra cloud's credentials",
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "example": {
+                    "status": "ok"
+                  },
+                  "format": "object",
+                  "properties": {
+                    "status": {
+                      "title": "Status of the request",
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            },
+            "description": "The cloud environment has been successfully updated"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "error": {
+                      "description": "A human friendly reason why the request failed",
+                      "type": "string"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "One or more of the provided fields are invalid."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The cloud id does not belong to an existing Entra cloud."
+          }
+        },
+        "security": [
+          {
+            "oauth": [
+              "clouds:write"
+            ]
+          }
+        ],
+        "summary": "Update Entra cloud"
+      }
+    },
     "/clouds/gcp": {
       "post": {
         "description": "Connect a new Gcp cloud environment. https://help.aikido.dev/cloud-scanning/connect-your-cloud/gcp/get-required-values-+-set-up-configuration-to-connect-gcp-cloud-via-public-api",
@@ -2710,7 +2818,8 @@
                           "azure",
                           "digocean",
                           "kubernetes",
-                          "alibaba"
+                          "alibaba",
+                          "entra"
                         ],
                         "type": "string"
                       },
@@ -2750,6 +2859,102 @@
           }
         ],
         "summary": "List cloud rules"
+      }
+    },
+    "/clouds/scaleway/{cloud_id}/credentials": {
+      "put": {
+        "description": "Update the credentials for a Scaleway cloud. To request a scan with the new credentials, call POST /clouds/{cloud_id}/scan separately.",
+        "operationId": "updateScalewayCloudCredentials",
+        "parameters": [
+          {
+            "description": "The ID of the cloud integration",
+            "in": "path",
+            "name": "cloud_id",
+            "required": true,
+            "schema": {
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "description": "",
+                "example": {
+                  "access_key": "MY_ACCESS_KEY",
+                  "secret_key": "MY_SECRET_KEY"
+                },
+                "format": "Object",
+                "properties": {
+                  "access_key": {
+                    "description": "Generated access key for the Scaleway IAM application key used for aikido scanning.",
+                    "type": "string"
+                  },
+                  "secret_key": {
+                    "description": "Generated secret key for the Scaleway IAM application key used for aikido scanning",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "access_key",
+                  "secret_key"
+                ],
+                "title": "Update Scaleway cloud's credentials request body"
+              }
+            }
+          },
+          "description": "The parameters needed to update a Scaleway cloud's credentials",
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "example": {
+                    "status": "ok"
+                  },
+                  "format": "object",
+                  "properties": {
+                    "status": {
+                      "title": "Status of the request",
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            },
+            "description": "The cloud environment has been successfully updated"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "format": "object",
+                  "properties": {
+                    "error": {
+                      "description": "A human friendly reason why the request failed",
+                      "title": "error",
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            },
+            "description": "One or more of the provided fields are invalid."
+          }
+        },
+        "security": [
+          {
+            "oauth": [
+              "clouds:write"
+            ]
+          }
+        ],
+        "summary": "Update Scaleway cloud"
       }
     },
     "/clouds/{cloud_id}": {
@@ -6864,6 +7069,9 @@
                     "dataleaks": {
                       "example": [
                         {
+                          "breaches": [
+                            "myspace.com"
+                          ],
                           "email": "jane.doe@example.com",
                           "id": "123e4567-e89b-12d3-a456-426614174000",
                           "last_breach_date": 1705276800,
@@ -6875,6 +7083,11 @@
                         "description": "A leaked credential found for the domain",
                         "format": "Object",
                         "properties": {
+                          "breaches": {
+                            "description": "The known breach sources for this data leak",
+                            "title": "breaches",
+                            "type": "array"
+                          },
                           "email": {
                             "description": "The leaked email address",
                             "title": "email",
@@ -7695,6 +7908,18 @@
       "get": {
         "description": "Returns a list of all the endpoint protection devices",
         "operationId": "listEndpointProtectionDevices",
+        "parameters": [
+          {
+            "description": "Set to true to also return archived devices (status archived). Archived devices are left out by default",
+            "in": "query",
+            "name": "include_archived",
+            "required": false,
+            "schema": {
+              "default": false,
+              "type": "boolean"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -7702,7 +7927,10 @@
                 "schema": {
                   "example": [
                     {
+                      "health_issues": [],
                       "id": 1,
+                      "last_health_observed_at": 1716854400,
+                      "last_health_status_observed": "protected",
                       "last_heartbeat_at": 1716854400,
                       "mac_address": "3C:22:FB:8A:41:7E",
                       "name": "Yuri's MacBook Pro",
@@ -7716,7 +7944,13 @@
                       "version": "1.0.0"
                     },
                     {
+                      "health_issues": [
+                        "install-ca",
+                        "enable-extension"
+                      ],
                       "id": 2,
+                      "last_health_observed_at": 1716854400,
+                      "last_health_status_observed": "not_protected",
                       "last_heartbeat_at": 1716854400,
                       "mac_address": null,
                       "name": "Sugman's MacBook Pro",
@@ -7730,7 +7964,10 @@
                       "version": "1.0.3"
                     },
                     {
+                      "health_issues": [],
                       "id": 3,
+                      "last_health_observed_at": 1716854400,
+                      "last_health_status_observed": "protected",
                       "last_heartbeat_at": 1716854400,
                       "mac_address": null,
                       "name": "api-dev-container",
@@ -7746,9 +7983,28 @@
                   ],
                   "items": {
                     "properties": {
+                      "health_issues": {
+                        "description": "The setup steps the device still has to complete (for example install-ca or enable-extension), as last reported. Empty when there are none",
+                        "items": {
+                          "type": "string"
+                        },
+                        "type": "array"
+                      },
                       "id": {
                         "description": "The ID of the device in Aikido",
                         "type": "integer"
+                      },
+                      "last_health_observed_at": {
+                        "description": "The Unix timestamp at which last_health_status_observed and health_issues were reported",
+                        "type": "integer"
+                      },
+                      "last_health_status_observed": {
+                        "description": "The protection state last reported by the device. Unlike status, it stays visible while the device is offline",
+                        "enum": [
+                          "not_protected",
+                          "protected"
+                        ],
+                        "type": "string"
                       },
                       "last_heartbeat_at": {
                         "description": "The Unix timestamp of the last heartbeat of the device sent by the Aikido endpoint protection software",
@@ -7791,7 +8047,8 @@
                           "offline",
                           "not_protected",
                           "upgrade_needed",
-                          "protected"
+                          "protected",
+                          "archived"
                         ],
                         "type": "string"
                       },
@@ -15048,7 +15305,7 @@
                     "type": "object"
                   },
                   "domains": {
-                    "description": "An array of domain URLs to include in the pentest assessment. Cannot be empty.",
+                    "description": "An array of domain URLs to include in the pentest assessment (e.g. https://qa.example.com). For 'network' pentests, the root domains to test (e.g. example.com). Cannot be empty.",
                     "items": {
                       "type": "string"
                     },
@@ -15103,6 +15360,15 @@
                   },
                   "repository_name": {
                     "description": "Name for the custom code repository. Must be provided together with 'repository_download_url'. If provided, 'repository_ids' should not be provided.",
+                    "type": "string"
+                  },
+                  "type": {
+                    "default": "web_app",
+                    "description": "Optional type of pentest. A 'network' pentest tests the subdomains of the root domains in 'domains', which are discovered when finishing the draft in Aikido. It only uses 'project_name' and 'domains'.",
+                    "enum": [
+                      "web_app",
+                      "network"
+                    ],
                     "type": "string"
                   }
                 },
@@ -21285,6 +21551,120 @@
         "summary": "Update sensitivity"
       }
     },
+    "/repositories/code/{code_repo_id}/threat-model": {
+      "get": {
+        "description": "Returns the threat model for a code repository as markdown. The first line is a heading with the title.\n\nWhen the threat model is missing, a paid plan or an active trial starts generation on this request. Generation is asynchronous, so call again later. A generation that is still empty after one hour is started again.\n\nWhile a generation is in progress, the response is 200 and `threat_model` is an empty string. `updated_at` is a Unix timestamp in seconds, or null when the model has never been saved.",
+        "operationId": "getCodeRepoThreatModel",
+        "parameters": [
+          {
+            "description": "The ID of the code repo",
+            "in": "path",
+            "name": "code_repo_id",
+            "required": true,
+            "schema": {
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "threat_model": "# Compression service\n\n## Trust boundaries\n\nThe public API is exposed through an authenticated gateway. Internal services trust requests that pass that gateway.\n\n## Assets\n\n- Customer source code\n- Stored scan results",
+                  "updated_at": 1798158645
+                },
+                "schema": {
+                  "format": "object",
+                  "properties": {
+                    "threat_model": {
+                      "description": "The threat model as markdown. The first line is a heading with the title.",
+                      "type": "string"
+                    },
+                    "updated_at": {
+                      "description": "Unix timestamp in seconds for when the threat model was last saved.",
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "threat_model",
+                    "updated_at"
+                  ],
+                  "title": "Code repository threat model"
+                }
+              }
+            },
+            "description": "The repository threat model."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "reason_phrase": "uThreat model is not available. Generation is still in progress. Please try again later.",
+                  "status_code": 400
+                },
+                "schema": {
+                  "format": "object",
+                  "properties": {
+                    "reason_phrase": {
+                      "description": "Why the threat model could not be returned.",
+                      "type": "string"
+                    },
+                    "status_code": {
+                      "description": "The HTTP status code.",
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "status_code",
+                    "reason_phrase"
+                  ]
+                }
+              }
+            },
+            "description": "The threat model is not available yet, or it could not be loaded."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "example": {
+                    "reason_phrase": "Repo not found. The provided id does not belong to an existing repository",
+                    "status_code": 404
+                  },
+                  "format": "object",
+                  "properties": {
+                    "reason_phrase": {
+                      "description": "Why the repository could not be found.",
+                      "type": "string"
+                    },
+                    "status_code": {
+                      "description": "The HTTP status code.",
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "status_code",
+                    "reason_phrase"
+                  ]
+                }
+              }
+            },
+            "description": "No code repository exists with this ID."
+          }
+        },
+        "security": [
+          {
+            "oauth": [
+              "repositories:read"
+            ]
+          }
+        ],
+        "summary": "Get code repo threat model"
+      }
+    },
     "/repositories/import": {
       "post": {
         "description": "Triggers a code repositories sync with your Git provider",
@@ -25062,6 +25442,22 @@
             }
           },
           {
+            "description": "Filters virtual machines on how they are reachable from the internet.",
+            "in": "query",
+            "name": "filter_reachability",
+            "required": false,
+            "schema": {
+              "enum": [
+                "unknown",
+                "direct",
+                "lb",
+                "limited_ips",
+                "none"
+              ],
+              "type": "string"
+            }
+          },
+          {
             "description": "Includes the operating system and operating system version of the virtual machines. 1 means true, 0 means false.",
             "in": "query",
             "name": "include_os_info",
@@ -25347,7 +25743,8 @@
                           "pentest.paused",
                           "pentest.finished",
                           "pentest.failed",
-                          "pentest.cancelled"
+                          "pentest.cancelled",
+                          "task_tracking.creation.failed"
                         ],
                         "title": "webhook event type",
                         "type": "string"
@@ -25435,7 +25832,8 @@
                       "pentest.paused",
                       "pentest.finished",
                       "pentest.failed",
-                      "pentest.cancelled"
+                      "pentest.cancelled",
+                      "task_tracking.creation.failed"
                     ],
                     "type": "string"
                   },
